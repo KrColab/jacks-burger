@@ -20,7 +20,7 @@ import {
 const CART_KEY = "jacks_cart_v1";
 const CUSTOMER_KEY = "jacks_customer_v1";
 // Tajny nazov temy v ntfy.sh (nahrad TVOJ_TAJNY_NAZOV_TEMY vlastnym tajnym retazcom)
-const NTFY_ENDPOINT = "https://ntfy.sh/jacksburger-nova-objednavka";
+const NTFY_ENDPOINT = "https://ntfy.sh/jacks-burger-obj-95f02k";
 
 function notifyNewOrderNtfy() {
   try {
