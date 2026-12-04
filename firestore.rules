@@ -1,0 +1,87 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Admin účet musí mať rovnaký e-mail ako ADMIN_EMAIL v js/firebase-config.js
+    // (Voliteľne môžeš doplniť aj svoje UID z Authentication → Users: && request.auth.uid == 'TVOJE_UID')
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email == 'jacksburgerdelivery@gmail.com';
+    }
+
+    match /orders/{orderId} {
+      // Čítať smie len zákazník vlastnú objednávku alebo prihlásený admin
+      allow read: if request.auth != null && (
+        resource.data.customerUid == request.auth.uid || isAdmin()
+      );
+
+      // Vytvoriť smie každý prihlásený (aj anonymný) používateľ so svojím customerUid
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly([
+          'customerUid', 'name', 'firstName', 'lastName', 'phone', 'email',
+          'deliveryType', 'address', 'city', 'street', 'houseNo', 'floor',
+          'note', 'payment', 'items', 'subtotal', 'deliveryFee', 'total',
+          'status', 'createdAt', 'expiresAt'
+        ])
+        && request.resource.data.customerUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 80
+        && (!('firstName' in request.resource.data) || (request.resource.data.firstName is string && request.resource.data.firstName.size() >= 2 && request.resource.data.firstName.size() <= 40))
+        && (!('lastName' in request.resource.data) || (request.resource.data.lastName is string && request.resource.data.lastName.size() >= 2 && request.resource.data.lastName.size() <= 40))
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 6
+        && request.resource.data.phone.size() <= 30
+        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 100))
+        && (!('deliveryType' in request.resource.data) || request.resource.data.deliveryType in ['delivery', 'pickup'])
+        && request.resource.data.address is string
+        && request.resource.data.address.size() >= 3
+        && request.resource.data.address.size() <= 220
+        && (!('city' in request.resource.data) || (request.resource.data.city is string && request.resource.data.city.size() <= 60))
+        && (!('street' in request.resource.data) || (request.resource.data.street is string && request.resource.data.street.size() <= 100))
+        && (!('houseNo' in request.resource.data) || (request.resource.data.houseNo is string && request.resource.data.houseNo.size() <= 20))
+        && (!('floor' in request.resource.data) || (request.resource.data.floor is string && request.resource.data.floor.size() <= 20))
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 400
+        && request.resource.data.payment in ['Hotovosť', 'Platobný terminál']
+        && request.resource.data.items is list
+        && request.resource.data.items.size() >= 1
+        && request.resource.data.items.size() <= 50
+        && (!('subtotal' in request.resource.data) || (request.resource.data.subtotal is number && request.resource.data.subtotal > 0 && request.resource.data.subtotal <= 2000))
+        && (!('deliveryFee' in request.resource.data) || (request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0 && request.resource.data.deliveryFee <= 50))
+        && request.resource.data.total is number
+        && request.resource.data.total > 0
+        && request.resource.data.total <= 2050
+        && request.resource.data.expiresAt is number
+        && request.resource.data.expiresAt >= request.time.toMillis() - 60000
+        && request.resource.data.expiresAt <= request.time.toMillis() + 600000;
+
+      // Status (a voliteľne očakávaný čas doručenia) môže meniť výhradne admin:
+      // 1) z 'pending' na 'accepted' / 'rejected' / 'expired'
+      // 2) z 'accepted' na 'completed' po dokončení objednávky
+      allow update: if isAdmin() && (
+        (resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt', 'estimatedMinutes', 'estimatedAt'])
+          && request.resource.data.status in ['accepted', 'rejected', 'expired']
+          && (!('estimatedMinutes' in request.resource.data) || (request.resource.data.estimatedMinutes is number && request.resource.data.estimatedMinutes >= 30 && request.resource.data.estimatedMinutes <= 240))
+          && (!('estimatedAt' in request.resource.data) || request.resource.data.estimatedAt is number))
+        ||
+        (resource.data.status == 'accepted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedAt'])
+          && request.resource.data.status == 'completed'
+          && request.resource.data.completedAt == request.time)
+      );
+
+      allow delete: if false;
+    }
+
+    // Všetky ostatné kolekcie sú zakázané
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -147,9 +147,32 @@
     return "";
   }
 
-  function itemHTML(it, cat, idx, numbered) {
+  function itemHTML(it, cat, idx, numbered, catKey = "", isAddon = false) {
     const menuLine = cat.menuExtra
       ? `<div class="item__menu"><span>Ako menu</span><span><b>${eur(it.price + cat.menuExtra)}</b><span class="small">(+${eur(cat.menuExtra)})</span></span></div>` : "";
+    let actions;
+    if (cat.menuExtra) {
+      actions = `<div class="item__actions">
+          <button type="button" class="item__add" data-add-name="${esc(it.name)}" data-add-price="${it.price}" data-add-variant="" data-add-cat="${esc(catKey)}">+ Burger</button>
+          <button type="button" class="item__add item__add--menu" data-add-name="${esc(it.name)} (Menu)" data-add-price="${(it.price + cat.menuExtra).toFixed(2)}" data-add-variant="menu" data-add-cat="${esc(catKey)}">+ Ako menu</button>
+        </div>`;
+    } else if (isAddon) {
+      const targets = Array.isArray(it.for) && it.for.length ? it.for : ["burger", "pizza"];
+      const onlyBurger = targets.length === 1 && targets[0] === "burger";
+      const onlyPizza = targets.length === 1 && targets[0] === "pizza";
+      const label = onlyBurger
+        ? "+ Na burger"
+        : onlyPizza
+          ? "+ Na pizzu"
+          : "+ Na burger / pizzu";
+      actions = `<div class="item__actions">
+          <button type="button" class="item__add item__add--addon" data-addon-name="${esc(it.name)}" data-addon-price="${it.price}" data-addon-for="${esc(targets.join(","))}">${label}</button>
+        </div>`;
+    } else {
+      actions = `<div class="item__actions">
+          <button type="button" class="item__add" data-add-name="${esc(it.name)}" data-add-price="${it.price}" data-add-variant="" data-add-cat="${esc(catKey)}">+ Do košíka</button>
+        </div>`;
+    }
     const tagList = it.tag ? [].concat(it.tag) : [];
     const tags = tagList.length
       ? " " + tagList.map((t) => `<span class="tag${tagClass(t)}">${esc(t)}</span>`).join(" ") : "";
@@ -164,6 +187,7 @@
         </div>
         ${it.desc ? `<p class="item__desc">${esc(it.desc)}</p>` : ""}
         ${menuLine}
+        ${actions}
         ${al}
       </article>`;
   }
@@ -194,11 +218,13 @@
       let found = 0;
       KEYS.forEach((k) => {
         const cat = MENU[k];
-        const all = cat.items ? cat.items.map((it, i) => [it, i]) : cat.groups.flatMap((g) => g.items.map((it, i) => [it, i]));
+        const all = cat.items
+          ? cat.items.map((it, i) => [it, i, false])
+          : cat.groups.flatMap((g) => g.items.map((it, i) => [it, i, !!g.addon]));
         const hits = all.filter(([it]) => norm(it.name + " " + (it.desc || "")).includes(q));
         if (!hits.length) return;
         found += hits.length;
-        html += `<h3 class="group-title">${esc(cat.title)}</h3><div class="items">${hits.map(([it, i]) => itemHTML(it, cat, i, k === "burger")).join("")}</div>`;
+        html += `<h3 class="group-title">${esc(cat.title)}</h3><div class="items">${hits.map(([it, i, isAddon]) => itemHTML(it, cat, i, k === "burger", k, isAddon)).join("")}</div>`;
       });
       out.innerHTML = found ? html : `<p class="empty">Nič sme nenašli pre „${esc($("#q").value)}“.</p>`;
       return;
@@ -208,9 +234,9 @@
     if (cat.note) html += `<p class="cat-note">${esc(cat.note)}</p>`;
     if (cat.menuInfo) html += `<div class="callout"><b>+${eur(cat.menuExtra)}</b><span>${esc(cat.menuInfo)}</span></div>`;
     if (cat.items) {
-      html += `<div class="items">${cat.items.map((it, i) => itemHTML(it, cat, i, active === "burger")).join("")}</div>`;
+      html += `<div class="items">${cat.items.map((it, i) => itemHTML(it, cat, i, active === "burger", active, false)).join("")}</div>`;
     } else {
-      html += cat.groups.map((g) => `<h3 class="group-title">${esc(g.name)}</h3><div class="items items--compact">${g.items.map((it, i) => itemHTML(it, cat, i, false)).join("")}</div>`).join("");
+      html += cat.groups.map((g) => `<h3 class="group-title">${esc(g.name)}</h3><div class="items items--compact">${g.items.map((it, i) => itemHTML(it, cat, i, false, active, !!g.addon)).join("")}</div>`).join("");
     }
     if (cat.footer) html += footerHTML(cat.footer);
     if (active === "napoje") html += `<p class="foot-note">Alkohol predávame iba osobám starším ako 18 rokov.</p>`;

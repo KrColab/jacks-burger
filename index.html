@@ -24,6 +24,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/order.css?v=11">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -73,7 +74,13 @@
         <a href="#donaska">Donáška</a>
         <a href="#info">Otváracia doba</a>
         <a href="#kontakt">Kontakt</a>
+        <button type="button" class="nav-orders-btn" id="myOrdersBtn">Moje objednávky <span class="nav-badge" id="myOrdersBadge" hidden>0</span></button>
       </nav>
+      <button type="button" class="btn btn--sm btn--ghost cart-btn" id="cartBtn" aria-label="Otvoriť košík">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2.5 3.5h2.5l2.2 11.2a1.5 1.5 0 0 0 1.5 1.2h9.8a1.5 1.5 0 0 0 1.4-1.1l1.6-6.8H6"/></svg>
+        <span class="cart-btn__label">Košík</span>
+        <span class="cart-btn__count" id="cartCount">0</span>
+      </button>
       <a class="btn btn--sm btn--call" href="tel:+421951473213">📞 <span>0951 473 213</span></a>
       <button class="burger-btn" id="burgerBtn" aria-label="Otvoriť menu" aria-expanded="false" aria-controls="links">
         <span></span><span></span><span></span>
@@ -410,8 +417,140 @@
     <a class="btn btn--primary btn--sm" href="tel:+421951473213">📞 Objednať</a>
   </div>
 
-  <script src="js/data.js"></script>
-  <script src="js/app.js"></script>
+  <!-- Modálne okno / drawer: Košík a odoslanie objednávky -->
+  <div class="omodal" id="cartModal" hidden role="dialog" aria-modal="true" aria-labelledby="cartModalTitle">
+    <div class="omodal__backdrop" data-close-modal="cartModal"></div>
+    <div class="omodal__panel">
+      <div class="omodal__head">
+        <h2 class="omodal__title" id="cartModalTitle">Vaša objednávka</h2>
+        <div class="omodal__head-actions">
+          <button type="button" class="omodal__link" id="switchToOrdersBtn">Moje objednávky</button>
+          <button type="button" class="omodal__close" data-close-modal="cartModal" aria-label="Zavrieť košík">×</button>
+        </div>
+      </div>
+      <div class="omodal__body">
+        <div class="owarn owarn--info" id="cartTestWarn" role="status"><strong>Testovacia prevádzka:</strong> Online objednávky momentálne ešte nie sú spustené, systém slúži iba na testovanie. Objednajte prosím telefonicky na <a href="tel:+421951473213">0951 473 213</a>.</div>
+        <div class="owarn" id="cartClosedWarn" hidden>Prevádzka je momentálne zatvorená. Objednávku možno odoslať len počas otváracích hodín, alebo nám zavolajte na <a href="tel:+421951473213">0951 473 213</a>.</div>
+        <div class="owarn owarn--info" id="cartConfigWarn" hidden>Online objednávky ešte nie sú pripojené (chýba Firebase konfigurácia v <code>js/firebase-config.js</code>). Objednajte prosím telefonicky na <a href="tel:+421951473213">0951 473 213</a>.</div>
+
+        <div id="cartItems" class="cart-list"></div>
+
+        <div id="cartSummary" class="cart-summary" hidden>
+          <div class="cart-summary__subrow">
+            <span>Medzisúčet položiek</span>
+            <span id="cartSubtotal">0,00 €</span>
+          </div>
+          <div class="cart-summary__subrow" id="cartDeliveryRow">
+            <span id="cartDeliveryLabel">Donáška</span>
+            <span id="cartDeliveryFee">0,00 €</span>
+          </div>
+          <div class="cart-summary__row cart-summary__row--total">
+            <span>Spolu na úhradu</span>
+            <strong id="cartTotal">0,00 €</strong>
+          </div>
+          <p class="cart-summary__note" id="cartDeliveryNote">Vyberte obec pre výpočet ceny donášky. Čakacia doba do 60 minút.</p>
+        </div>
+
+        <form id="orderForm" class="oform" hidden novalidate>
+          <div class="oform__row">
+            <div class="oform__field">
+              <label for="orderFirstName">Meno *</label>
+              <input id="orderFirstName" name="firstName" type="text" required minlength="2" maxlength="40" placeholder="Napr. Peter" autocomplete="given-name">
+            </div>
+            <div class="oform__field">
+              <label for="orderLastName">Priezvisko *</label>
+              <input id="orderLastName" name="lastName" type="text" required minlength="2" maxlength="40" placeholder="Napr. Novák" autocomplete="family-name">
+            </div>
+          </div>
+          <div class="oform__row">
+            <div class="oform__field">
+              <label for="orderPhone">Telefón *</label>
+              <input id="orderPhone" name="phone" type="tel" required minlength="6" maxlength="30" placeholder="09xx xxx xxx" autocomplete="tel">
+            </div>
+            <div class="oform__field">
+              <label for="orderEmail">E-mail <span class="oform__opt">(voliteľný)</span></label>
+              <input id="orderEmail" name="email" type="email" maxlength="100" placeholder="napr. peter@email.sk" autocomplete="email">
+            </div>
+          </div>
+          <div class="oform__field">
+            <span class="oform__label">Spôsob prevzatia *</span>
+            <div class="seg" role="radiogroup" aria-label="Spôsob prevzatia">
+              <label class="seg__opt">
+                <input type="radio" name="deliveryType" value="delivery" checked>
+                <span>Donáška</span>
+              </label>
+              <label class="seg__opt">
+                <input type="radio" name="deliveryType" value="pickup">
+                <span>Osobný odber</span>
+              </label>
+            </div>
+          </div>
+          <div class="oform__group" id="orderAddressWrap">
+            <div class="oform__field">
+              <label for="orderCity">Obec *</label>
+              <select id="orderCity" name="city" required>
+                <option value="">— Vyberte obec —</option>
+              </select>
+            </div>
+            <div class="oform__row oform__row--addr">
+              <div class="oform__field">
+                <label for="orderStreet">Adresa / Ulica *</label>
+                <input id="orderStreet" name="street" type="text" required maxlength="100" placeholder="Napr. Mlynská" autocomplete="street-address">
+              </div>
+              <div class="oform__field">
+                <label for="orderHouseNo">Číslo domu *</label>
+                <input id="orderHouseNo" name="houseNo" type="text" required maxlength="20" placeholder="Napr. 12 / 4A">
+              </div>
+            </div>
+            <div class="oform__field">
+              <label for="orderFloor">Poschodie <span class="oform__opt">(voliteľné)</span></label>
+              <input id="orderFloor" name="floor" type="text" maxlength="20" placeholder="Napr. prízemie / 3. poschodie">
+            </div>
+          </div>
+          <div class="oform__field">
+            <span class="oform__label">Spôsob platby *</span>
+            <div class="seg" role="radiogroup" aria-label="Spôsob platby">
+              <label class="seg__opt">
+                <input type="radio" name="payment" value="Hotovosť" checked>
+                <span>Hotovosť</span>
+              </label>
+              <label class="seg__opt">
+                <input type="radio" name="payment" value="Platobný terminál">
+                <span>Karta</span>
+              </label>
+            </div>
+          </div>
+          <div class="oform__field">
+            <label for="orderNote">Poznámka k objednávke</label>
+            <textarea id="orderNote" name="note" rows="2" maxlength="400" placeholder="Napr. smotanový základ pizze, bez cibule…"></textarea>
+          </div>
+          <div class="owarn" id="orderFormError" hidden role="alert"></div>
+          <button type="submit" class="btn btn--primary oform__submit" id="orderSubmitBtn">Odoslať objednávku</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modálne okno / drawer: Moje objednávky (live sledovanie) -->
+  <div class="omodal" id="ordersModal" hidden role="dialog" aria-modal="true" aria-labelledby="ordersModalTitle">
+    <div class="omodal__backdrop" data-close-modal="ordersModal"></div>
+    <div class="omodal__panel">
+      <div class="omodal__head">
+        <h2 class="omodal__title" id="ordersModalTitle">Moje objednávky</h2>
+        <button type="button" class="omodal__close" data-close-modal="ordersModal" aria-label="Zavrieť Moje objednávky">×</button>
+      </div>
+      <div class="omodal__body">
+        <p class="orders-intro">Prevádzka má na potvrdenie objednávky <strong>5 minút</strong>. Stav sa na tejto obrazovke aktualizuje automaticky v reálnom čase.</p>
+        <div id="myOrdersList" class="my-orders"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="order-toast" id="orderToast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/data.js?v=12"></script>
+  <script src="js/app.js?v=9"></script>
+  <script type="module" src="js/order.js?v=12"></script>
 </body>
 
 </html>

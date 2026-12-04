@@ -11,11 +11,11 @@
    ===================================================================== */
 const ANNOUNCEMENT = {
   enabled: true,
-  type: "closed",
+  type: "info",
   title: "Oznam",
-  text: "Dnes 17.11.2026 máme ZATVORENÉ. Ďakujeme za pochopenie.",
-  from: "2026-11-17",
-  to: "2026-11-17",
+  text: "Online objednávky momentálne ešte nie sú spustené",
+  from: "",
+  to: "",
   closable: false
 };
 
@@ -46,6 +46,7 @@ const SPECIAL_HOURS = [
    ===================================================================== */
 
 const SHOW_ALLERGENS = false; // true = zobraziť alergény na stránke, false = dočasne skryť
+const ORDER_TEST_MODE = true; // true = zobrazí v košíku oznam o testovacej prevádzke, false = skryť pri ostrom spustení
 
 const ALLERGEN_LIST = {
   1: "Obilniny obsahujúce lepok (pšenica, raž, jačmeň, ovos)",
@@ -74,6 +75,17 @@ const MENU = {
     note: "100% hovädzie mäso KRAVA & CO · domáce omáčky · domáce žemle",
     menuExtra: 3.0,
     menuInfo: "Burger menu = burger + 160 g crispers hranolky, 3 ks cibuľové krúžky a omáčka",
+    menuSauces: [
+      "Kečup",
+      "Tatárska omáčka",
+      "BBQ",
+      "Domáca cesnaková",
+      "Domáca horčicovo-medová",
+      "Majonéza",
+      "Brusnicová",
+      "Chilli",
+      "Sweet chilli"
+    ],
     items: [
       { name: "Tennessee", price: 9.5, tag: "Vegetariánsky", desc: "Domáca žemľa, domáca BBQ omáčka, poľníček, 120 g grilovaný hermelín, brusnicová omáčka, volské oko, rukola, majonéza" },
       { name: "Florida", price: 10.0, desc: "Domáca žemľa, domáca horčicovo-medová omáčka, lolo šalát, domáca karamelizovaná červená cibuľa, paradajka, 150 g marinovaný kurací steak, cheddar, rukola, grilovaný ananás", tag: "Kuracie" },
@@ -153,42 +165,46 @@ const MENU = {
           { name: "Cibuľové krúžky", price: 4.0, desc: "10 ks" }
         ]
       },
+      // Prílohy s addon: true sa dajú pridať priamo na burger a/alebo pizzu podľa poľa `for`
       {
         name: "Mäso a údeniny",
+        addon: true,
         items: [
-          { name: "Hovädzie mäso", price: 3.5, desc: "160 g" },
-          { name: "Kuracie mäso", price: 1.5, desc: "80 g" },
-          { name: "Slanina", price: 1.0, desc: "50 g" },
-          { name: "Šunka", price: 1.0, desc: "50 g" },
-          { name: "Saláma", price: 1.0, desc: "50 g" },
-          { name: "Pikantná saláma", price: 2.0, desc: "50 g" },
-          { name: "Klobása", price: 1.0, desc: "50 g" },
-          { name: "Prosciutto", price: 1.0, desc: "25 g" }
+          { name: "Hovädzie mäso", price: 3.5, desc: "160 g", for: ["burger"] },
+          { name: "Kuracie mäso", price: 1.5, desc: "80 g", for: ["burger", "pizza"] },
+          { name: "Slanina", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Šunka", price: 1.0, desc: "50 g", for: ["pizza"] },
+          { name: "Saláma", price: 1.0, desc: "50 g", for: ["pizza"] },
+          { name: "Pikantná saláma", price: 2.0, desc: "50 g", for: ["pizza"] },
+          { name: "Klobása", price: 1.0, desc: "50 g", for: ["pizza"] },
+          { name: "Prosciutto", price: 1.0, desc: "25 g", for: ["burger", "pizza"] }
         ]
       },
       {
         name: "Syry",
+        addon: true,
         items: [
-          { name: "Cheddar", price: 0.5, desc: "1 plátok" },
-          { name: "Eidam", price: 1.5, desc: "50 g" },
-          { name: "Hermelín", price: 1.5, desc: "50 g" },
-          { name: "Mozzarella", price: 1.5, desc: "50 g" },
-          { name: "Niva", price: 1.5, desc: "50 g" }
+          { name: "Cheddar", price: 0.5, desc: "1 plátok", for: ["burger"] },
+          { name: "Eidam", price: 1.5, desc: "50 g", for: ["pizza"] },
+          { name: "Hermelín", price: 1.5, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Mozzarella", price: 1.5, desc: "50 g", for: ["pizza"] },
+          { name: "Niva", price: 1.5, desc: "50 g", for: ["pizza"] }
         ]
       },
       {
         name: "Zelenina, ovocie a vajíčko",
+        addon: true,
         items: [
-          { name: "Karamelizovaná cibuľka", price: 2.0, desc: "80 g" },
-          { name: "Cibuľa", price: 1.0, desc: "50 g" },
-          { name: "Paradajky", price: 1.0, desc: "50 g" },
-          { name: "Šampióny", price: 1.0, desc: "50 g" },
-          { name: "Kukurica", price: 1.0, desc: "50 g" },
-          { name: "Brokolica", price: 1.0, desc: "50 g" },
-          { name: "Olivy", price: 1.0, desc: "50 g" },
-          { name: "Feferóny", price: 1.0, desc: "50 g" },
-          { name: "Ananás", price: 1.0, desc: "50 g" },
-          { name: "Vajíčko", price: 1.0, desc: "1 ks" }
+          { name: "Karamelizovaná cibuľka", price: 2.0, desc: "80 g", for: ["burger", "pizza"] },
+          { name: "Cibuľa", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Paradajky", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Šampióny", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Kukurica", price: 1.0, desc: "50 g", for: ["pizza"] },
+          { name: "Brokolica", price: 1.0, desc: "50 g", for: ["pizza"] },
+          { name: "Olivy", price: 1.0, desc: "50 g", for: ["pizza"] },
+          { name: "Feferóny", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Ananás", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Vajíčko", price: 1.0, desc: "1 ks", for: ["burger", "pizza"] }
         ]
       },
       {
@@ -227,8 +243,8 @@ const HOURS = [
 ];
 
 const DELIVERY = [
-  { fee: 0, label: "Zadarmo", places: "Vranov, Čemerné, Čičava, Nižný Kručov, Komárany", cond: "pri minimálne 1 jedle" },
-  { fee: 4, label: "4,00 €", places: "Hencovce, Merník, Vechec, Čakľov, Jastrabie, Lomnica, Majerovce", cond: "pri objednávke 3 jedál zdarma" },
-  { fee: 6, label: "6,00 €", places: "Michalok, Sedliská, Sačurov, Kamenná Poruba, Nižný Hrabovec, Soľ", cond: "pri objednávke 4 jedál zdarma" },
-  { fee: 8, label: "8,00 €", places: "Vyšný Kazimír, Ondavské Matiašovce, Tovarné, Kladzany, Kučín, Poša, Rudľov, Jusková Voľa", cond: "pri objednávke 5 jedál zdarma" }
+  { fee: 0, minMeals: 1, freeFromMeals: 1, label: "Zadarmo", places: "Vranov, Čemerné, Čičava, Nižný Kručov, Komárany", cond: "pri minimálne 1 jedle" },
+  { fee: 4, minMeals: 1, freeFromMeals: 3, label: "4,00 €", places: "Hencovce, Merník, Vechec, Čakľov, Jastrabie, Lomnica, Majerovce", cond: "pri objednávke 3 jedál zdarma" },
+  { fee: 6, minMeals: 1, freeFromMeals: 4, label: "6,00 €", places: "Michalok, Sedliská, Sačurov, Kamenná Poruba, Nižný Hrabovec, Soľ", cond: "pri objednávke 4 jedál zdarma" },
+  { fee: 8, minMeals: 1, freeFromMeals: 5, label: "8,00 €", places: "Vyšný Kazimír, Ondavské Matiašovce, Tovarné, Kladzany, Kučín, Poša, Rudľov, Jusková Voľa", cond: "pri objednávke 5 jedál zdarma" }
 ];

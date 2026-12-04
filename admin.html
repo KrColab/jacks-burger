@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="sk">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin – Objednávky | Jack´s Burger Delivery</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0F0F11">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Jack's Admin">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/admin.css?v=11">
+</head>
+
+<body class="admin-body">
+  <!-- Prihlasovacia obrazovka -->
+  <main class="login-wrap" id="loginView">
+    <section class="login-card">
+      <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      <h1 class="login-card__title">Správa objednávok</h1>
+      <p class="login-card__sub">Prihláste sa administrátorským účtom prevádzky.</p>
+
+      <div class="awarn" id="adminConfigWarn" hidden>
+        Firebase ešte nie je nakonfigurovaný. Vyplňte údaje v <code>js/firebase-config.js</code> a nahrajte zmeny.
+      </div>
+
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="afield">
+          <label for="loginEmail">E-mail</label>
+          <input id="loginEmail" name="email" type="email" required autocomplete="username" placeholder="jacksburgerdelivery@gmail.com">
+        </div>
+        <div class="afield">
+          <label for="loginPass">Heslo</label>
+          <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••">
+        </div>
+        <div class="awarn awarn--err" id="loginError" hidden role="alert"></div>
+        <button type="submit" class="btn btn--primary login-form__btn" id="loginSubmitBtn">Prihlásiť sa</button>
+      </form>
+
+      <a href="index.html" class="login-card__back">← Späť na hlavnú stránku</a>
+    </section>
+  </main>
+
+  <!-- Admin Dashboard -->
+  <div class="admin-shell" id="adminView" hidden>
+    <header class="admin-top">
+      <div class="wrap admin-top__in">
+        <div class="admin-top__brand">
+          <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
+          <div>
+            <h1 class="admin-top__title">Správa objednávok</h1>
+            <div class="admin-live" id="liveIndicator">
+              <span class="dot"></span>
+              <span id="liveText">Pripájam sa…</span>
+            </div>
+          </div>
+        </div>
+        <div class="admin-top__actions">
+          <button type="button" class="btn btn--ghost btn--sm" id="notifBtn">Povoliť notifikácie</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="soundBtn" aria-pressed="true">Zvuk zapnutý</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">Odhlásiť sa</button>
+        </div>
+      </div>
+      <div class="wrap">
+        <p class="ios-tip" id="iosTip" hidden>Tip pre iPhone: pre spoľahlivé notifikácie otvorte túto stránku cez ikonu na ploche (Safari → Zdieľať → Pridať na plochu) a povoľte notifikácie vyššie.</p>
+      </div>
+    </header>
+
+    <main class="wrap admin-main">
+      <!-- Nové objednávky (pending) -->
+      <section class="admin-sec" id="pendingSection">
+        <div class="admin-sec__head">
+          <h2 class="title title--sm">Nové objednávky <span class="count-pill" id="pendingCount">0</span></h2>
+        </div>
+        <div class="orders-grid" id="pendingList"></div>
+      </section>
+
+      <!-- Prijaté objednávky v príprave (accepted) -->
+      <section class="admin-sec" id="acceptedSection">
+        <div class="admin-sec__head">
+          <h2 class="title title--sm">Prijaté objednávky <span class="count-pill count-pill--accepted" id="acceptedCount">0</span></h2>
+        </div>
+        <div class="orders-grid" id="acceptedList"></div>
+      </section>
+
+      <!-- História vybavených objednávok -->
+      <section class="admin-sec" id="historySection">
+        <div class="admin-sec__head admin-sec__head--wrap">
+          <h2 class="title title--sm">História objednávok</h2>
+          <div class="filter-pills" id="historyFilters" role="tablist" aria-label="Filter histórie">
+            <button type="button" class="filter-pill" data-filter="all" aria-selected="true">Všetky</button>
+            <button type="button" class="filter-pill" data-filter="completed" aria-selected="false">Dokončené</button>
+            <button type="button" class="filter-pill" data-filter="rejected" aria-selected="false">Zamietnuté</button>
+            <button type="button" class="filter-pill" data-filter="expired" aria-selected="false">Vypršané</button>
+          </div>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="js/admin.js?v=11"></script></script>
+</body>
+
+</html>
