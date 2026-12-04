@@ -15,7 +15,9 @@
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="stylesheet" href="css/admin.css?v=12">
 </head>
@@ -35,11 +37,13 @@
       <form id="loginForm" class="login-form" novalidate>
         <div class="afield">
           <label for="loginEmail">E-mail</label>
-          <input id="loginEmail" name="email" type="email" required autocomplete="username" placeholder="jacksburgerdelivery@gmail.com">
+          <input id="loginEmail" name="email" type="email" required autocomplete="username"
+            placeholder="user@example.com">
         </div>
         <div class="afield">
           <label for="loginPass">Heslo</label>
-          <input id="loginPass" name="password" type="password" required autocomplete="current-password" placeholder="••••••••">
+          <input id="loginPass" name="password" type="password" required autocomplete="current-password"
+            placeholder="••••••••">
         </div>
         <div class="awarn awarn--err" id="loginError" hidden role="alert"></div>
         <button type="submit" class="btn btn--primary login-form__btn" id="loginSubmitBtn">Prihlásiť sa</button>
@@ -70,7 +74,8 @@
         </div>
       </div>
       <div class="wrap">
-        <p class="ios-tip" id="iosTip" hidden>Tip pre iPhone: pre spoľahlivé notifikácie otvorte túto stránku cez ikonu na ploche (Safari → Zdieľať → Pridať na plochu) a povoľte notifikácie vyššie.</p>
+        <p class="ios-tip" id="iosTip" hidden>Tip pre iPhone: pre spoľahlivé notifikácie otvorte túto stránku cez ikonu
+          na ploche (Safari → Zdieľať → Pridať na plochu) a povoľte notifikácie vyššie.</p>
       </div>
     </header>
 
@@ -86,7 +91,8 @@
       <!-- Prijaté objednávky v príprave (accepted) -->
       <section class="admin-sec" id="acceptedSection">
         <div class="admin-sec__head">
-          <h2 class="title title--sm">Prijaté objednávky <span class="count-pill count-pill--accepted" id="acceptedCount">0</span></h2>
+          <h2 class="title title--sm">Prijaté objednávky <span class="count-pill count-pill--accepted"
+              id="acceptedCount">0</span></h2>
         </div>
         <div class="orders-grid" id="acceptedList"></div>
       </section>
@@ -107,7 +113,8 @@
     </main>
   </div>
 
-  <script type="module" src="js/admin.js?v=12"></script></script>
+  <script type="module" src="js/admin.js?v=12"></script>
+  </script>
 </body>
 
 </html>

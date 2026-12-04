@@ -68,7 +68,7 @@ const ALLERGEN_NOTE =
   "Jedlá pripravujeme v kuchyni, kde sa spracúvajú všetky uvedené alergény, preto nevieme úplne vylúčiť stopové množstvá. " +
   "Ak máte alergiu alebo intoleranciu, upozornite nás pri objednávke na 0951 473 213.";
 
-/* Dáta prevzaté z https://www.jacksburger.sk – úpravy cien/položiek rob len tu. */
+/* úpravy cien/položiek rob len tu. */
 const MENU = {
   burger: {
     title: "Burgre",
