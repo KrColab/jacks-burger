@@ -39,6 +39,9 @@ let knownPendingIds = new Set();
 let expiringIds = new Set();
 let soundEnabled = true;
 let audioCtx = null;
+let chimeAudio = null;
+let chimeUrl = null;
+let audioUnlocked = false;
 let historyFilter = "all";
 
 /* ---------- Registrácia Service Workera (pre iPhone PWA & notifikácie) ---------- */
@@ -55,56 +58,193 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-/* ---------- Zvukový signál (Web Audio API) ---------- */
-function unlockAudio() {
-  try {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return null;
-    if (!audioCtx) audioCtx = new Ctx();
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume().then(() => updateSoundBtn()).catch(() => {});
+/* ---------- Zvukový signál (Web Audio API + HTML5 WAV fallback pre iOS) ---------- */
+function buildChimeWavUrl() {
+  if (chimeUrl) return chimeUrl;
+  const sampleRate = 22050;
+  const tones = [880, 1174.66, 880, 1318.51];
+  const stepSec = 0.16;
+  const noteSec = 0.14;
+  const totalSamples = Math.ceil(sampleRate * (tones.length * stepSec + 0.05));
+  const buf = new ArrayBuffer(44 + totalSamples * 2);
+  const view = new DataView(buf);
+  const writeStr = (off, s) => {
+    for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + totalSamples * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, totalSamples * 2, true);
+
+  for (let i = 0; i < totalSamples; i++) {
+    const t = i / sampleRate;
+    const idx = Math.floor(t / stepSec);
+    let sample = 0;
+    if (idx < tones.length) {
+      const localT = t - idx * stepSec;
+      if (localT < noteSec) {
+        const env = localT < 0.015 ? localT / 0.015 : Math.max(0, 1 - (localT - 0.015) / (noteSec - 0.015));
+        const freq = tones[idx];
+        const s = Math.sin(2 * Math.PI * freq * localT) + 0.35 * Math.sin(4 * Math.PI * freq * localT);
+        sample = s * env * 0.45;
+      }
     }
-    return audioCtx;
+    const clamped = Math.max(-1, Math.min(1, sample));
+    view.setInt16(44 + i * 2, clamped * 32767, true);
+  }
+  chimeUrl = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+  return chimeUrl;
+}
+
+function ensureChimeAudio() {
+  if (chimeAudio) return chimeAudio;
+  try {
+    const el = new Audio(buildChimeWavUrl());
+    el.preload = "auto";
+    el.playsInline = true;
+    chimeAudio = el;
+    return chimeAudio;
   } catch {
     return null;
   }
 }
 
+function isAudioLocked() {
+  if (!audioUnlocked) return true;
+  if (audioCtx && audioCtx.state !== "running") return true;
+  return false;
+}
+
+function unlockAudio() {
+  let ctx = audioCtx;
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (Ctx) {
+      if (!ctx) {
+        ctx = new Ctx();
+        audioCtx = ctx;
+        ctx.onstatechange = () => {
+          if (ctx.state === "running") audioUnlocked = true;
+          updateSoundBtn();
+        };
+      }
+      if (ctx.state !== "running") {
+        ctx.resume()
+          .then(() => {
+            if (ctx.state === "running") {
+              audioUnlocked = true;
+              updateSoundBtn();
+            }
+          })
+          .catch(() => {});
+      } else {
+        audioUnlocked = true;
+      }
+      try {
+        const silent = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // ignoruj chybu tichého odomknutia
+      }
+    }
+  } catch {
+    ctx = null;
+  }
+
+  const el = ensureChimeAudio();
+  if (el && !audioUnlocked) {
+    try {
+      el.muted = true;
+      const p = el.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          el.pause();
+          el.currentTime = 0;
+          el.muted = false;
+          audioUnlocked = true;
+          updateSoundBtn();
+          if (soundEnabled && hasActivePending()) checkAlarmTick(true);
+        }).catch(() => {
+          el.muted = false;
+        });
+      }
+    } catch {
+      el.muted = false;
+    }
+  }
+
+  updateSoundBtn();
+  return ctx;
+}
+
 async function playBeep() {
   if (!soundEnabled) return false;
+  let played = false;
   try {
-    const ctx = unlockAudio();
-    if (!ctx) return false;
-    if (ctx.state === "suspended") {
-      await ctx.resume();
+    const ctx = audioCtx || unlockAudio();
+    if (ctx) {
+      if (ctx.state !== "running") {
+        try {
+          await ctx.resume();
+        } catch {
+          // bez používateľského gesta môže iOS odmietnuť resume
+        }
+      }
+      if (ctx.state === "running") {
+        const startAt = ctx.currentTime + 0.02;
+        const tones = [880, 1174.66, 880, 1318.51];
+        tones.forEach((freq, idx) => {
+          const t = startAt + idx * 0.16;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.15);
+        });
+        audioUnlocked = true;
+        played = true;
+      }
     }
-    if (ctx.state !== "running") {
-      updateSoundBtn();
-      return false;
-    }
-
-    const startAt = ctx.currentTime + 0.02;
-    const tones = [880, 1174.66, 880, 1318.51];
-    tones.forEach((freq, idx) => {
-      const t = startAt + idx * 0.16;
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.001, t);
-      gain.gain.exponentialRampToValueAtTime(0.28, t + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.15);
-    });
-    updateSoundBtn();
-    return true;
   } catch (err) {
-    console.warn("Zvuk zlyhal:", err);
-    return false;
+    console.warn("Web Audio zvuk zlyhal:", err);
   }
+
+  if (!played) {
+    try {
+      const el = ensureChimeAudio();
+      if (el) {
+        el.muted = false;
+        el.currentTime = 0;
+        await el.play();
+        audioUnlocked = true;
+        played = true;
+      }
+    } catch (err) {
+      console.warn("HTML5 zvuk blokovaný:", err);
+      audioUnlocked = false;
+    }
+  }
+
+  updateSoundBtn();
+  return played;
 }
 
 function hasActivePending() {
@@ -126,9 +266,9 @@ function updateSoundBtn() {
   }
 
   const active = hasActivePending();
-  if (active && audioCtx && audioCtx.state === "suspended") {
-    btn.textContent = "Klikni pre zvuk";
-    btn.classList.add("btn--ringing");
+  if (isAudioLocked()) {
+    btn.textContent = "Aktivovať zvuk";
+    btn.classList.toggle("btn--ringing", active);
   } else if (active) {
     btn.textContent = "Zvoní… (stlmiť)";
     btn.classList.add("btn--ringing");
@@ -148,13 +288,19 @@ function checkAlarmTick(force = false) {
   }
 }
 
-const handleUserGesture = () => {
-  if (audioCtx && audioCtx.state === "suspended") {
+const handleUserGesture = (e) => {
+  if (!soundEnabled) return;
+  if (e?.target?.closest && e.target.closest("#soundBtn")) return;
+  if (isAudioLocked()) {
     unlockAudio();
+    if (hasActivePending()) checkAlarmTick(true);
+  } else {
+    updateSoundBtn();
   }
-  updateSoundBtn();
 };
 document.addEventListener("pointerdown", handleUserGesture);
+document.addEventListener("touchend", handleUserGesture, { passive: true });
+document.addEventListener("click", handleUserGesture);
 document.addEventListener("keydown", handleUserGesture);
 
 /* ---------- Lokálne notifikácie ---------- */
@@ -756,8 +902,17 @@ $("#notifBtn").addEventListener("click", async () => {
 });
 
 $("#soundBtn").addEventListener("click", () => {
+  if (soundEnabled && isAudioLocked()) {
+    soundEnabled = true;
+    unlockAudio();
+    lastBeepAt = Date.now();
+    playBeep();
+    updateSoundBtn();
+    return;
+  }
   soundEnabled = !soundEnabled;
   if (soundEnabled) {
+    unlockAudio();
     lastBeepAt = Date.now();
     playBeep();
   }
@@ -839,12 +994,14 @@ if (configured && auth) {
     errEl.hidden = true;
     showView(true);
     updateNotifBtn();
+    updateSoundBtn();
     subscribeOrders();
   });
 }
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || $("#adminView").hidden) return;
+  updateSoundBtn();
   if (!auth?.currentUser || auth.currentUser.isAnonymous) return;
   syncOrdersOnce();
   if (!unsubOrders) subscribeOrders();
