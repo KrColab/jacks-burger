@@ -19,6 +19,26 @@ import {
 
 const CART_KEY = "jacks_cart_v1";
 const CUSTOMER_KEY = "jacks_customer_v1";
+// Tajny nazov temy v ntfy.sh (nahrad TVOJ_TAJNY_NAZOV_TEMY vlastnym tajnym retazcom)
+const NTFY_ENDPOINT = "https://ntfy.sh/jacksburger-nova-objednavka";
+
+function notifyNewOrderNtfy() {
+  try {
+    fetch(NTFY_ENDPOINT, {
+      method: "POST",
+      keepalive: true,
+      headers: {
+        Title: "Nova objednavka - Jacks Burger",
+        Priority: "high",
+        Tags: "hamburger",
+        Click: "https://jacksburger.sk/admin.html"
+      },
+      body: "Prisla nova objednavka! Skontroluj administraciu."
+    }).catch(() => { });
+  } catch {
+    // ignoruj chybu notifikacie (adblocker alebo vypadok ntfy.sh)
+  }
+}
 
 const $ = (s, r = document) => r.querySelector(s);
 const eur = (n) => Number(n).toFixed(2).replace(".", ",") + " €";
@@ -350,24 +370,24 @@ function addonPickerHTML(it, idx) {
   return `
     <div class="addon-picker" role="region" aria-label="Výber príloh k položke ${esc(it.name)}">
       ${groups
-        .map(
-          (g) => `
+      .map(
+        (g) => `
           <div class="addon-group">
             <div class="addon-group__title">${esc(g.name)}</div>
             <div class="addon-group__chips">
               ${g.items
-                .map((a) => {
-                  const active = selectedNames.has(a.name);
-                  return `<button type="button" class="addon-chip" aria-pressed="${active}" data-pick-idx="${idx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}">
+            .map((a) => {
+              const active = selectedNames.has(a.name);
+              return `<button type="button" class="addon-chip" aria-pressed="${active}" data-pick-idx="${idx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}">
                     <span>${esc(a.name)}</span>
                     <small>+${eur(a.price)}</small>
                   </button>`;
-                })
-                .join("")}
+            })
+            .join("")}
             </div>
           </div>`
-        )
-        .join("")}
+      )
+      .join("")}
     </div>`;
 }
 
@@ -410,13 +430,13 @@ function renderCart() {
           </div>
           <div class="addon-assign__btns">
             ${targets
-              .map(({ it, idx }) => {
-                const already = (it.addons || []).some((a) => a.name === pendingAssignAddon.name);
-                return `<button type="button" class="addon-assign__btn" data-assign-idx="${idx}" ${already ? "disabled" : ""}>
+          .map(({ it, idx }) => {
+            const already = (it.addons || []).some((a) => a.name === pendingAssignAddon.name);
+            return `<button type="button" class="addon-assign__btn" data-assign-idx="${idx}" ${already ? "disabled" : ""}>
                   ${esc(it.name)}${already ? " (už pridané)" : ""}
                 </button>`;
-              })
-              .join("")}
+          })
+          .join("")}
           </div>
         </div>`;
     }
@@ -450,8 +470,8 @@ function renderCart() {
                <select id="cartSauce-${idx}" class="cart-sauce__select${!it.sauce ? " is-empty" : ""}" data-sauce-idx="${idx}" required>
                  <option value="">— Vyberte omáčku —</option>
                  ${getMenuSauces()
-                   .map((s) => `<option value="${esc(s)}"${it.sauce === s ? " selected" : ""}>${esc(s)}</option>`)
-                   .join("")}
+            .map((s) => `<option value="${esc(s)}"${it.sauce === s ? " selected" : ""}>${esc(s)}</option>`)
+            .join("")}
                </select>
              </div>`
           : "";
@@ -896,6 +916,7 @@ async function submitOrder(e) {
     };
 
     const docRef = await addDoc(collection(db, "orders"), newOrderPayload);
+    notifyNewOrderNtfy();
 
     // Okamžite pridaj lokálne (ak ešte nedorazilo z onSnapshot), aby používateľ hneď videl odpočet
     if (!myOrders.some((o) => o.id === docRef.id)) {
