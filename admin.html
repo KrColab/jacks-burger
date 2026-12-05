@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=14">
+  <link rel="stylesheet" href="css/admin.css?v=18">
 </head>
 
 <body class="admin-body">
@@ -68,7 +68,12 @@
           </div>
         </div>
         <div class="admin-top__actions">
-          <button type="button" class="btn btn--ghost btn--sm btn--ok" id="orderingToggleBtn" aria-pressed="true">Online objednávky: Zapnuté</button>
+          <div class="order-mode" id="orderingModeCtrl" role="group" aria-label="Režim online objednávok">
+            <span class="order-mode__lbl">Objednávky:</span>
+            <button type="button" class="order-mode__btn is-auto" data-order-mode="auto" aria-pressed="true">Auto</button>
+            <button type="button" class="order-mode__btn" data-order-mode="on" aria-pressed="false">Zapnuté</button>
+            <button type="button" class="order-mode__btn" data-order-mode="off" aria-pressed="false">Vypnuté</button>
+          </div>
           <button type="button" class="btn btn--ghost btn--sm" id="notifBtn">Povoliť notifikácie</button>
           <button type="button" class="btn btn--ghost btn--sm" id="soundBtn" aria-pressed="true">Aktivovať zvuk</button>
           <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">Odhlásiť sa</button>
@@ -117,7 +122,8 @@
     </main>
   </div>
 
-  <script type="module" src="js/admin.js?v=14"></script>
+  <script src="js/data.js?v=18"></script>
+  <script type="module" src="js/admin.js?v=18"></script>
 </body>
 
 </html>

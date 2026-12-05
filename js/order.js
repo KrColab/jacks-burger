@@ -60,7 +60,7 @@ let myOrders = [];
 let unsubOrders = null;
 let resubscribeTimer = null;
 let toastTimer = null;
-let orderingEnabled = true;
+let orderingMode = "auto";
 let orderingPausedMsg = DEFAULT_PAUSED_MESSAGE;
 let isSubmittingOrder = false;
 
@@ -550,8 +550,9 @@ function renderCart() {
 function applyOrderingState() {
   const banner = $("#orderingPausedBanner");
   const textEl = $("#orderingPausedText");
+  const isPaused = orderingMode === "off";
   if (banner && textEl) {
-    if (orderingEnabled) {
+    if (!isPaused) {
       banner.hidden = true;
     } else {
       textEl.innerHTML = `<strong>Online objednávky pozastavené</strong>${esc(orderingPausedMsg || DEFAULT_PAUSED_MESSAGE)}`;
@@ -573,16 +574,17 @@ function updateModalWarnings() {
   if (testWarn) {
     testWarn.hidden = typeof ORDER_TEST_MODE !== "undefined" && !ORDER_TEST_MODE;
   }
+  const isManuallyPaused = orderingMode === "off";
   const pausedWarn = $("#cartPausedWarn");
   if (pausedWarn) {
     pausedWarn.textContent = orderingPausedMsg || DEFAULT_PAUSED_MESSAGE;
-    pausedWarn.hidden = orderingEnabled;
+    pausedWarn.hidden = !isManuallyPaused;
   }
   const hoursState = getHoursOrderState();
-  const closedByHours = !hoursState.open;
+  const closedByHours = orderingMode === "auto" && !hoursState.open;
   const closedWarn = $("#cartClosedWarn");
   if (closedWarn) {
-    closedWarn.hidden = !orderingEnabled || !closedByHours;
+    closedWarn.hidden = isManuallyPaused || !closedByHours;
     if (closedByHours && hoursState.message) {
       closedWarn.innerHTML = esc(hoursState.message).replace(
         "0951 473 213",
@@ -593,10 +595,10 @@ function updateModalWarnings() {
   $("#cartConfigWarn").hidden = configured;
   const submitBtn = $("#orderSubmitBtn");
   if (submitBtn) {
-    submitBtn.disabled = !configured || !orderingEnabled || closedByHours || isSubmittingOrder;
+    submitBtn.disabled = !configured || isManuallyPaused || closedByHours || isSubmittingOrder;
     if (isSubmittingOrder) {
       submitBtn.textContent = "Odosielam…";
-    } else if (!orderingEnabled) {
+    } else if (isManuallyPaused) {
       submitBtn.textContent = "Online objednávky sú pozastavené";
     } else if (closedByHours) {
       submitBtn.textContent = hoursState.reason === "cutoff" ? "Online objednávky na dnes uzavreté" : "Mimo otváracej doby";
@@ -832,16 +834,18 @@ async function submitOrder(e) {
     errEl.hidden = false;
     return;
   }
-  if (!orderingEnabled) {
+  if (orderingMode === "off") {
     errEl.textContent = orderingPausedMsg || DEFAULT_PAUSED_MESSAGE;
     errEl.hidden = false;
     return;
   }
-  const hoursState = getHoursOrderState();
-  if (!hoursState.open) {
-    errEl.textContent = hoursState.message;
-    errEl.hidden = false;
-    return;
+  if (orderingMode === "auto") {
+    const hoursState = getHoursOrderState();
+    if (!hoursState.open) {
+      errEl.textContent = hoursState.message;
+      errEl.hidden = false;
+      return;
+    }
   }
   if (!cart.length) {
     errEl.textContent = "Košík je prázdny.";
@@ -1236,7 +1240,11 @@ if (configured && db) {
     doc(db, "settings", "ordering"),
     (snap) => {
       const data = snap.exists() ? snap.data() : {};
-      orderingEnabled = data?.enabled !== false;
+      orderingMode = ["auto", "on", "off"].includes(data?.mode)
+        ? data.mode
+        : data?.enabled === false
+          ? "off"
+          : "auto";
       orderingPausedMsg = data?.message || DEFAULT_PAUSED_MESSAGE;
       applyOrderingState();
     },

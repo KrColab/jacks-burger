@@ -36,7 +36,7 @@ let allOrders = [];
 let unsubOrders = null;
 let unsubSettings = null;
 let reconnectTimer = null;
-let orderingEnabled = true;
+let orderingMode = "auto";
 let orderingBusy = false;
 let lastBeepAt = 0;
 const resolvingIds = new Set();
@@ -848,6 +848,7 @@ function tickTimers() {
       if (badge) badge.classList.toggle("is-late", etaRem.late);
     }
   });
+  updateOrderingToggleUI();
   checkAlarmTick(false);
 }
 
@@ -908,22 +909,127 @@ $("#logoutBtn").addEventListener("click", async () => {
   if (auth) await signOut(auth);
 });
 
-function updateOrderingToggleUI() {
-  const btn = $("#orderingToggleBtn");
-  const warn = $("#orderingPausedAdminWarn");
-  if (btn) {
-    btn.setAttribute("aria-pressed", String(orderingEnabled));
-    btn.disabled = orderingBusy;
-    btn.classList.toggle("btn--ok", orderingEnabled);
-    btn.classList.toggle("btn--paused", !orderingEnabled);
-    btn.textContent = orderingBusy
-      ? "Ukladám…"
-      : orderingEnabled
-        ? "Online objednávky: Zapnuté"
-        : "Online objednávky: Vypnuté";
+function bratislavaNow(nowDate = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Bratislava",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(nowDate);
+  const get = (t) => parts.find((p) => p.type === t).value;
+  const day = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+  return { day, min: (+get("hour") % 24) * 60 + +get("minute") };
+}
+
+function bratislavaTodayYMD(nowDate = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bratislava" }).format(nowDate);
+}
+
+function addDaysYMD(ymd, add) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + add)).toISOString().slice(0, 10);
+}
+
+const toMin = (t) => {
+  const [h, m] = t.split(":");
+  return +h * 60 + +m;
+};
+const fromMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
+function effectiveHoursForDate(ymd, dayIdx, todayYMD) {
+  const base = typeof HOURS !== "undefined" && Array.isArray(HOURS) ? HOURS[dayIdx] : null;
+  if (!base) return { day: "", open: null, close: null };
+  const list = typeof SPECIAL_HOURS !== "undefined" && Array.isArray(SPECIAL_HOURS) ? SPECIAL_HOURS : [];
+  for (const s of list) {
+    if (!s) continue;
+    const match = s.date ? s.date === ymd : (s.from || s.to) && (!s.from || ymd >= s.from) && (!s.to || ymd <= s.to);
+    if (match) return { day: base.day, open: s.open || null, close: s.close || null };
   }
+  const a = typeof ANNOUNCEMENT !== "undefined" ? ANNOUNCEMENT : null;
+  if (a && a.enabled && a.type === "closed") {
+    const noticeMatch = !a.from && !a.to
+      ? ymd === todayYMD
+      : (!a.from || ymd >= a.from) && (!a.to || ymd <= a.to);
+    if (noticeMatch) return { day: base.day, open: null, close: null };
+  }
+  return { day: base.day, open: base.open, close: base.close };
+}
+
+function getScheduleOrderState(nowDate = new Date()) {
+  if (typeof HOURS === "undefined") {
+    return { open: true, reason: "open", cutoffTime: "", cutoffMinutes: 30, nextLabel: "" };
+  }
+  const { day, min } = bratislavaNow(nowDate);
+  const todayYMD = bratislavaTodayYMD(nowDate);
+  const effToday = effectiveHoursForDate(todayYMD, day, todayYMD);
+  const cutoff = typeof ORDER_CUTOFF_MIN === "number" ? ORDER_CUTOFF_MIN : 30;
+
+  if (effToday.open && effToday.close) {
+    const openMin = toMin(effToday.open);
+    const closeMin = toMin(effToday.close);
+    const cutoffMin = Math.max(openMin, closeMin - cutoff);
+    const cutoffTime = fromMin(cutoffMin);
+
+    if (min >= openMin && min < cutoffMin) {
+      return { open: true, reason: "open", cutoffTime, cutoffMinutes: cutoff, nextLabel: "" };
+    }
+    if (min >= cutoffMin && min < closeMin) {
+      return { open: false, reason: "cutoff", cutoffTime, cutoffMinutes: cutoff, nextLabel: "" };
+    }
+  }
+
+  let nextLabel = "";
+  for (let add = 0; add < 14; add++) {
+    const eff = effectiveHoursForDate(addDaysYMD(todayYMD, add), (day + add) % 7, todayYMD);
+    if (!eff.open) continue;
+    if (add === 0 && min >= toMin(eff.open)) continue;
+    const when = add === 0 ? "dnes" : add === 1 ? "zajtra" : eff.day.toLowerCase();
+    nextLabel = `${when} o ${eff.open}`;
+    break;
+  }
+  return { open: false, reason: "closed", cutoffTime: "", cutoffMinutes: cutoff, nextLabel };
+}
+
+function updateOrderingToggleUI(nowDate = new Date()) {
+  const ctrl = $("#orderingModeCtrl");
+  const warn = $("#orderingPausedAdminWarn");
+  const sched = getScheduleOrderState(nowDate);
+
+  if (ctrl) {
+    ctrl.querySelectorAll("[data-order-mode]").forEach((btn) => {
+      const m = btn.dataset.orderMode;
+      const active = orderingMode === m;
+      btn.setAttribute("aria-pressed", String(active));
+      btn.disabled = orderingBusy;
+      btn.classList.toggle("is-auto", active && m === "auto");
+      btn.classList.toggle("is-closed-auto", active && m === "auto" && !sched.open);
+      btn.classList.toggle("is-on", active && m === "on");
+      btn.classList.toggle("is-off", active && m === "off");
+    });
+  }
+
   if (warn) {
-    warn.hidden = orderingEnabled;
+    if (orderingMode === "off") {
+      warn.hidden = false;
+      warn.className = "awarn awarn--paused";
+      warn.innerHTML =
+        "Online objednávky sú <strong>RUČNE VYPNUTÉ</strong>. Na hlavnej stránke sa zobrazuje oznam o pozastavení a zákazníci nemôžu odosielať objednávky.";
+    } else if (orderingMode === "on" && !sched.open) {
+      warn.hidden = false;
+      warn.className = "awarn awarn--force-on";
+      warn.innerHTML =
+        "Online objednávky sú <strong>RUČNE ZAPNUTÉ mimo otváracej doby</strong> (napr. na testovanie). Po skončení prepnite späť na <strong>Auto</strong>.";
+    } else if (orderingMode === "auto" && !sched.open) {
+      warn.hidden = false;
+      warn.className = "awarn awarn--paused";
+      warn.innerHTML =
+        sched.reason === "cutoff"
+          ? `Online objednávky sú automaticky <strong>VYPNUTÉ</strong> (${sched.cutoffMinutes} minút pred záverečnou, od ${esc(sched.cutoffTime)}). Pre testovanie prepnite hore na <strong>Zapnuté</strong>.`
+          : `Online objednávky sú automaticky <strong>VYPNUTÉ</strong> (mimo otváracej doby${sched.nextLabel ? ` · najbližšie sa zapnú ${esc(sched.nextLabel)}` : ""}). Pre testovanie prepnite hore na <strong>Zapnuté</strong>.`;
+    } else {
+      warn.hidden = true;
+    }
   }
 }
 
@@ -933,7 +1039,11 @@ function subscribeOrderingSettings() {
     doc(db, "settings", "ordering"),
     (snap) => {
       const data = snap.exists() ? snap.data() : {};
-      orderingEnabled = data?.enabled !== false;
+      orderingMode = ["auto", "on", "off"].includes(data?.mode)
+        ? data.mode
+        : data?.enabled === false
+          ? "off"
+          : "auto";
       updateOrderingToggleUI();
     },
     (err) => {
@@ -942,28 +1052,32 @@ function subscribeOrderingSettings() {
   );
 }
 
-async function toggleOrdering() {
-  if (!db || orderingBusy) return;
-  const next = !orderingEnabled;
+async function setOrderingMode(nextMode) {
+  if (!db || orderingBusy || !["auto", "on", "off"].includes(nextMode) || nextMode === orderingMode) return;
   orderingBusy = true;
   updateOrderingToggleUI();
   try {
     await setDoc(doc(db, "settings", "ordering"), {
-      enabled: next,
+      mode: nextMode,
+      enabled: nextMode !== "off",
       message: DEFAULT_PAUSED_MESSAGE,
       updatedAt: serverTimestamp()
     });
-    orderingEnabled = next;
+    orderingMode = nextMode;
   } catch (err) {
     console.error("Zmena stavu online objednávok zlyhala:", err);
-    alert("Nepodarilo sa uložiť prepínač online objednávok. Skontrolujte Firestore pravidlá.");
+    alert("Nepodarilo sa uložiť režim online objednávok. Skontrolujte Firestore pravidlá.");
   } finally {
     orderingBusy = false;
     updateOrderingToggleUI();
   }
 }
 
-$("#orderingToggleBtn").addEventListener("click", toggleOrdering);
+$("#orderingModeCtrl").addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-order-mode]");
+  if (!btn) return;
+  setOrderingMode(btn.dataset.orderMode);
+});
 
 $("#notifBtn").addEventListener("click", async () => {
   unlockAudio();
@@ -1083,6 +1197,7 @@ if (configured && auth) {
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || $("#adminView").hidden) return;
   updateSoundBtn();
+  updateOrderingToggleUI();
   if (!auth?.currentUser || auth.currentUser.isAnonymous) return;
   syncOrdersOnce();
   if (!unsubOrders) subscribeOrders();
