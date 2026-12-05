@@ -195,6 +195,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.admin-top__actions .btn[hidden] { display: none; }
 .btn--ok {
   border-color: rgba(34, 197, 94, .45);
   color: #86EFAC;

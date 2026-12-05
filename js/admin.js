@@ -321,6 +321,7 @@ function updateNotifBtn() {
   const btn = $("#notifBtn");
   if (!btn) return;
   if (!("Notification" in window)) {
+    btn.hidden = false;
     btn.textContent = "Notifikácie nedostupné";
     btn.disabled = true;
     const tip = $("#iosTip");
@@ -329,12 +330,15 @@ function updateNotifBtn() {
   }
   btn.disabled = false;
   if (Notification.permission === "granted") {
+    btn.hidden = true;
     btn.textContent = "Notifikácie zapnuté";
     btn.classList.add("btn--ok");
   } else if (Notification.permission === "denied") {
+    btn.hidden = false;
     btn.textContent = "Notifikácie blokované";
     btn.classList.remove("btn--ok");
   } else {
+    btn.hidden = false;
     btn.textContent = "Povoliť notifikácie";
     btn.classList.remove("btn--ok");
   }
@@ -1772,13 +1776,11 @@ function fmtOrderCount(n) {
 function applyRoleUI() {
   const ctrl = $("#orderingModeCtrl");
   const pricesCard = $("#adminPricesCard");
-  const pricesTopLink = $("#pricesTopLink");
   const roleBadge = $("#roleBadge");
   const histTitle = $("#historyTitle");
   const dateFilters = $("#historyDateFilters");
   if (ctrl) ctrl.hidden = userRole !== "admin";
   if (pricesCard) pricesCard.hidden = userRole !== "admin";
-  if (pricesTopLink) pricesTopLink.hidden = userRole !== "admin";
   if (dateFilters) dateFilters.hidden = userRole !== "admin";
   if (roleBadge) {
     if (userRole === "staff") {
