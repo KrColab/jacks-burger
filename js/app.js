@@ -7,21 +7,22 @@
   const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
   /* ---------- Čas v Bratislave (nezávisle od časovej zóny návštevníka) ---------- */
-  function bratislavaNow() {
+  function bratislavaNow(nowDate = new Date()) {
     const parts = new Intl.DateTimeFormat("en-GB", {
       timeZone: "Europe/Bratislava", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false
-    }).formatToParts(new Date());
+    }).formatToParts(nowDate);
     const get = (t) => parts.find((p) => p.type === t).value;
     const dayIdx = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
     return { day: dayIdx, min: (+get("hour") % 24) * 60 + +get("minute") };
   }
   const toMin = (t) => { const [h, m] = t.split(":"); return +h * 60 + +m; };
+  const fromMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 
   /* ---------- Otváracia doba + stav ---------- */
   const ORDER = [1, 2, 3, 4, 5, 6, 0];
 
-  function bratislavaTodayYMD() {
-    return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bratislava" }).format(new Date());
+  function bratislavaTodayYMD(nowDate = new Date()) {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bratislava" }).format(nowDate);
   }
   function addDaysYMD(ymd, add) {
     const [y, m, d] = ymd.split("-").map(Number);
@@ -81,10 +82,70 @@
     }).join("");
   }
 
+  function findNextOpening(todayYMD, day, min) {
+    for (let add = 0; add < 14; add++) {
+      const eff = effectiveHoursForDate(addDaysYMD(todayYMD, add), (day + add) % 7);
+      if (!eff.open) continue;
+      if (add === 0 && min >= toMin(eff.open)) continue;
+      const when = add === 0 ? "dnes" : add === 1 ? "zajtra" : eff.day.toLowerCase();
+      return { ...eff, when };
+    }
+    return null;
+  }
+
+  function getOnlineOrderWindow(nowDate = new Date()) {
+    const { day, min } = bratislavaNow(nowDate);
+    const todayYMD = bratislavaTodayYMD(nowDate);
+    const effToday = effectiveHoursForDate(todayYMD, day);
+    const cutoff = typeof ORDER_CUTOFF_MIN === "number" ? ORDER_CUTOFF_MIN : 30;
+
+    if (effToday.open && effToday.close) {
+      const openMin = toMin(effToday.open);
+      const closeMin = toMin(effToday.close);
+      const cutoffMin = Math.max(openMin, closeMin - cutoff);
+      const cutoffTime = fromMin(cutoffMin);
+
+      if (min >= openMin && min < cutoffMin) {
+        return {
+          open: true,
+          reason: "open",
+          openTime: effToday.open,
+          closeTime: effToday.close,
+          cutoffTime,
+          cutoffMinutes: cutoff,
+          message: ""
+        };
+      }
+      if (min >= cutoffMin && min < closeMin) {
+        return {
+          open: false,
+          reason: "cutoff",
+          openTime: effToday.open,
+          closeTime: effToday.close,
+          cutoffTime,
+          cutoffMinutes: cutoff,
+          message: `Online objednávky sa uzatvárajú ${cutoff} minút pred zatvorením (o ${cutoffTime}). Pre overenie dostupnosti zavolajte na 0951 473 213.`
+        };
+      }
+    }
+
+    const next = findNextOpening(todayYMD, day, min);
+    return {
+      open: false,
+      reason: "closed",
+      effToday,
+      nextOpening: next,
+      message: next
+        ? `Prevádzka je momentálne zatvorená. Online objednávky prijímame počas otváracej doby (najbližšie otvárame ${next.when} o ${next.open}), alebo nám zavolajte na 0951 473 213.`
+        : "Prevádzka je momentálne zatvorená. Online objednávky prijímame len počas otváracej doby, alebo nám zavolajte na 0951 473 213."
+    };
+  }
+
   function renderStatus() {
     const { day, min } = bratislavaNow();
     const todayYMD = bratislavaTodayYMD();
     const effToday = effectiveHoursForDate(todayYMD, day);
+    const win = getOnlineOrderWindow();
     const el = $("#status"), txt = $("#statusText");
     const bar = $("#barStatus"), barTxt = $("#barStatusText");
     const mirror = (cls) => {
@@ -94,22 +155,20 @@
     };
     el.classList.remove("open", "closed");
     if (effToday.open && min >= toMin(effToday.open) && min < toMin(effToday.close)) {
-      txt.textContent = `Práve otvorené · objednávky do ${effToday.close}`;
+      txt.textContent = win.reason === "cutoff"
+        ? `Otvorené do ${effToday.close} · online objednávky uzavreté`
+        : `Práve otvorené · online objednávky do ${win.cutoffTime}`;
       mirror("open");
-      return;
-    }
-    // nájdi najbližšie otvorenie (preskoč zatvorené dni a sviatky)
-    for (let add = 0; add < 14; add++) {
-      const eff = effectiveHoursForDate(addDaysYMD(todayYMD, add), (day + add) % 7);
-      if (!eff.open) continue;
-      if (add === 0 && min >= toMin(eff.open)) continue;
-      const when = add === 0 ? "dnes" : add === 1 ? "zajtra" : eff.day.toLowerCase();
-      txt.textContent = `${effToday.isSpecial && !effToday.open ? "Dnes zatvorené" : "Momentálne zatvorené"} · otvárame ${when} o ${eff.open}`;
+    } else {
+      const next = findNextOpening(todayYMD, day, min);
+      if (next) {
+        txt.textContent = `${effToday.isSpecial && !effToday.open ? "Dnes zatvorené" : "Momentálne zatvorené"} · otvárame ${next.when} o ${next.open}`;
+      } else {
+        txt.textContent = "Momentálne zatvorené";
+      }
       mirror("closed");
-      return;
     }
-    txt.textContent = "Momentálne zatvorené";
-    mirror("closed");
+    window.dispatchEvent(new CustomEvent("jacks:hours-updated"));
   }
 
   /* ---------- Donáška ---------- */
@@ -344,6 +403,7 @@
   }
 
   /* ---------- Init ---------- */
+  window.JACKS_HOURS = { getOnlineOrderWindow };
   renderNotice();
   renderAllergens();
   renderTabs();

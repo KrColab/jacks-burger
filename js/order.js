@@ -561,6 +561,13 @@ function applyOrderingState() {
   updateModalWarnings();
 }
 
+function getHoursOrderState() {
+  if (typeof window !== "undefined" && window.JACKS_HOURS?.getOnlineOrderWindow) {
+    return window.JACKS_HOURS.getOnlineOrderWindow();
+  }
+  return { open: true, reason: "open", message: "" };
+}
+
 function updateModalWarnings() {
   const testWarn = $("#cartTestWarn");
   if (testWarn) {
@@ -571,17 +578,28 @@ function updateModalWarnings() {
     pausedWarn.textContent = orderingPausedMsg || DEFAULT_PAUSED_MESSAGE;
     pausedWarn.hidden = orderingEnabled;
   }
-  const statusEl = $("#status");
-  const isClosed = statusEl && statusEl.classList.contains("closed");
-  $("#cartClosedWarn").hidden = !isClosed;
+  const hoursState = getHoursOrderState();
+  const closedByHours = !hoursState.open;
+  const closedWarn = $("#cartClosedWarn");
+  if (closedWarn) {
+    closedWarn.hidden = !orderingEnabled || !closedByHours;
+    if (closedByHours && hoursState.message) {
+      closedWarn.innerHTML = esc(hoursState.message).replace(
+        "0951 473 213",
+        '<a href="tel:+421951473213">0951 473 213</a>'
+      );
+    }
+  }
   $("#cartConfigWarn").hidden = configured;
   const submitBtn = $("#orderSubmitBtn");
   if (submitBtn) {
-    submitBtn.disabled = !configured || !orderingEnabled || isSubmittingOrder;
+    submitBtn.disabled = !configured || !orderingEnabled || closedByHours || isSubmittingOrder;
     if (isSubmittingOrder) {
       submitBtn.textContent = "Odosielam…";
     } else if (!orderingEnabled) {
       submitBtn.textContent = "Online objednávky sú pozastavené";
+    } else if (closedByHours) {
+      submitBtn.textContent = hoursState.reason === "cutoff" ? "Online objednávky na dnes uzavreté" : "Mimo otváracej doby";
     } else {
       submitBtn.textContent = "Objednávka s povinnosťou platby";
     }
@@ -816,6 +834,12 @@ async function submitOrder(e) {
   }
   if (!orderingEnabled) {
     errEl.textContent = orderingPausedMsg || DEFAULT_PAUSED_MESSAGE;
+    errEl.hidden = false;
+    return;
+  }
+  const hoursState = getHoursOrderState();
+  if (!hoursState.open) {
+    errEl.textContent = hoursState.message;
     errEl.hidden = false;
     return;
   }
@@ -1150,6 +1174,8 @@ function bindEvents() {
       if (!$("#ordersModal").hidden) closeModal("ordersModal");
     }
   });
+
+  window.addEventListener("jacks:hours-updated", updateModalWarnings);
 
   // Prepínanie Donáška / Osobný odber a zoznam obcí
   populateCitySelect();

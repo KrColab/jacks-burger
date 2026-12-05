@@ -187,7 +187,7 @@ a:hover { text-decoration: underline; }
 .note { color: var(--muted); }
 
 /* ---------- Alergény ---------- */
-.allergens { margin: 0 0 24px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); }
+.allergens { margin: 24px 0 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); }
 .allergens[hidden] { display: none; }
 .allergens summary { cursor: pointer; padding: 14px 20px; font: 600 14px/20px var(--font); color: var(--text); list-style: none; display: flex; align-items: center; gap: 10px; }
 .allergens summary::-webkit-details-marker { display: none; }
