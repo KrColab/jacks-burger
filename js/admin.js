@@ -53,7 +53,7 @@ let chimeAudio = null;
 let chimeUrl = null;
 let audioUnlocked = false;
 let historyFilter = "all";
-let historyDateFilter = "all";
+let historyDateFilter = "today";
 let pendingConfirmAction = null;
 let editState = null;
 
@@ -1772,11 +1772,13 @@ function fmtOrderCount(n) {
 function applyRoleUI() {
   const ctrl = $("#orderingModeCtrl");
   const pricesCard = $("#adminPricesCard");
+  const pricesTopLink = $("#pricesTopLink");
   const roleBadge = $("#roleBadge");
   const histTitle = $("#historyTitle");
   const dateFilters = $("#historyDateFilters");
   if (ctrl) ctrl.hidden = userRole !== "admin";
   if (pricesCard) pricesCard.hidden = userRole !== "admin";
+  if (pricesTopLink) pricesTopLink.hidden = userRole !== "admin";
   if (dateFilters) dateFilters.hidden = userRole !== "admin";
   if (roleBadge) {
     if (userRole === "staff") {

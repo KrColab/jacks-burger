@@ -74,6 +74,7 @@
             <button type="button" class="order-mode__btn" data-order-mode="on" aria-pressed="false">Zapnuté</button>
             <button type="button" class="order-mode__btn" data-order-mode="off" aria-pressed="false">Vypnuté</button>
           </div>
+          <a href="admin-prices.html" class="btn btn--ghost btn--sm" id="pricesTopLink" hidden>Ceny</a>
           <button type="button" class="btn btn--ghost btn--sm" id="notifBtn">Povoliť notifikácie</button>
           <button type="button" class="btn btn--ghost btn--sm" id="soundBtn" aria-pressed="true">Aktivovať zvuk</button>
           <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">Odhlásiť sa</button>
@@ -89,14 +90,6 @@
       <div class="awarn awarn--paused" id="orderingPausedAdminWarn" hidden>
         Online objednávky sú momentálne <strong>VYPNUTÉ</strong>. Na hlavnej stránke sa zobrazuje oznam o pozastavení a zákazníci nemôžu odosielať objednávky.
       </div>
-      <!-- Správa cien (len vlastník) -->
-      <section class="admin-card-link" id="adminPricesCard" hidden>
-        <div class="admin-card-link__info">
-          <h2 class="admin-card-link__title">Správa cien</h2>
-          <p class="admin-card-link__desc">Úprava cien burgrov, pízz, minútok, nápojov, záloh, príloh a donášky.</p>
-        </div>
-        <a class="btn btn--primary btn--sm" href="admin-prices.html">Upraviť ceny</a>
-      </section>
       <!-- Nové objednávky (pending) -->
       <section class="admin-sec" id="pendingSection">
         <div class="admin-sec__head">
@@ -127,13 +120,22 @@
           </div>
         </div>
         <div class="filter-pills filter-pills--date" id="historyDateFilters" role="tablist" aria-label="Filter podľa obdobia">
-          <button type="button" class="filter-pill" data-date-filter="today" aria-selected="false">Dnes</button>
+          <button type="button" class="filter-pill" data-date-filter="today" aria-selected="true">Dnes</button>
           <button type="button" class="filter-pill" data-date-filter="yesterday" aria-selected="false">Včera</button>
           <button type="button" class="filter-pill" data-date-filter="7d" aria-selected="false">7 dní</button>
           <button type="button" class="filter-pill" data-date-filter="30d" aria-selected="false">30 dní</button>
-          <button type="button" class="filter-pill" data-date-filter="all" aria-selected="true">Všetky</button>
+          <button type="button" class="filter-pill" data-date-filter="all" aria-selected="false">Všetky</button>
         </div>
         <div class="history-list" id="historyList"></div>
+      </section>
+
+      <!-- Správa cien (len vlastník) -->
+      <section class="admin-card-link" id="adminPricesCard" hidden>
+        <div class="admin-card-link__info">
+          <h2 class="admin-card-link__title">Správa cien</h2>
+          <p class="admin-card-link__desc">Úprava cien burgrov, pízz, minútok, nápojov, záloh, príloh a donášky.</p>
+        </div>
+        <a class="btn btn--primary btn--sm" href="admin-prices.html">Upraviť ceny</a>
       </section>
     </main>
   </div>
@@ -260,7 +262,7 @@
   </div>
 
   <script src="js/data.js?v=27"></script>
-  <script type="module" src="js/admin.js?v=30"></script>
+  <script type="module" src="js/admin.js?v=33"></script>
 </body>
 
 </html>
