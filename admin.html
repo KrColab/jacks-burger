@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=22">
+  <link rel="stylesheet" href="css/admin.css?v=29">
 </head>
 
 <body class="admin-body">
@@ -144,8 +144,115 @@
     </div>
   </div>
 
+  <!-- Okno pre úpravu prijatej objednávky (len vlastník) -->
+  <div class="cmodal cmodal--edit" id="adminEditModal" hidden role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+    <div class="cmodal__backdrop" data-edit-close></div>
+    <div class="cmodal__panel cmodal__panel--edit">
+      <div class="cmodal__head">
+        <h3 class="cmodal__title" id="editModalTitle">Upraviť objednávku</h3>
+        <button type="button" class="cmodal__close" data-edit-close aria-label="Zavrieť úpravu">×</button>
+      </div>
+      <form id="editOrderForm" class="eform" novalidate>
+        <div class="awarn" id="editOrderError" hidden role="alert"></div>
+
+        <div class="esec">
+          <div class="esec__title">Položky</div>
+          <div id="editItemsList" class="eitems"></div>
+          <div class="eadd-bar">
+            <select id="editAddItemSelect" aria-label="Pridať položku z menu"></select>
+            <button type="button" class="btn btn--ghost btn--sm" id="editAddItemBtn">+ Pridať</button>
+          </div>
+        </div>
+
+        <div class="esec">
+          <div class="esec__title">Doručenie, platba a čas</div>
+          <div class="egrid egrid--3">
+            <label class="efield">
+              <span>Spôsob prevzatia</span>
+              <select id="editDeliveryType">
+                <option value="delivery">Donáška</option>
+                <option value="pickup">Osobný odber</option>
+              </select>
+            </label>
+            <label class="efield">
+              <span>Platba</span>
+              <select id="editPayment">
+                <option value="Hotovosť">Hotovosť</option>
+                <option value="Platobný terminál">Karta (terminál)</option>
+              </select>
+            </label>
+            <label class="efield">
+              <span>Odhadovaný čas (min)</span>
+              <input type="number" id="editEta" min="30" max="240" step="5" required>
+            </label>
+          </div>
+          <div id="editAddressWrap" class="egrid egrid--addr">
+            <label class="efield">
+              <span>Obec</span>
+              <select id="editCity"></select>
+            </label>
+            <label class="efield">
+              <span>Ulica / adresa</span>
+              <input type="text" id="editStreet" maxlength="100">
+            </label>
+            <label class="efield">
+              <span>Číslo domu</span>
+              <input type="text" id="editHouseNo" maxlength="20">
+            </label>
+            <label class="efield">
+              <span>Poschodie</span>
+              <input type="text" id="editFloor" maxlength="20">
+            </label>
+          </div>
+        </div>
+
+        <div class="esec">
+          <div class="esec__title">Zákazník a poznámka</div>
+          <div class="egrid egrid--3">
+            <label class="efield">
+              <span>Meno *</span>
+              <input type="text" id="editFirstName" maxlength="40" required>
+            </label>
+            <label class="efield">
+              <span>Priezvisko *</span>
+              <input type="text" id="editLastName" maxlength="40" required>
+            </label>
+            <label class="efield">
+              <span>Telefón *</span>
+              <input type="tel" id="editPhone" maxlength="30" required>
+            </label>
+          </div>
+          <label class="efield">
+            <span>Poznámka</span>
+            <textarea id="editNote" rows="2" maxlength="400"></textarea>
+          </label>
+        </div>
+
+        <div class="esummary">
+          <div class="esummary__row">
+            <span>Medzisúčet položiek</span>
+            <span id="editSubtotalVal">0,00 €</span>
+          </div>
+          <label class="esummary__row esummary__row--input">
+            <span>Donáška (€)</span>
+            <input type="number" id="editDeliveryFee" min="0" max="50" step="0.5" value="0">
+          </label>
+          <div class="esummary__total">
+            <span>Spolu na úhradu</span>
+            <strong id="editTotalVal">0,00 €</strong>
+          </div>
+        </div>
+
+        <div class="cmodal__actions">
+          <button type="button" class="btn btn--ghost" data-edit-close>Zrušiť</button>
+          <button type="submit" class="abtn abtn--accept" id="editSaveBtn">Uložiť zmeny</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="js/data.js?v=27"></script>
-  <script type="module" src="js/admin.js?v=23"></script>
+  <script type="module" src="js/admin.js?v=29"></script>
 </body>
 
 </html>

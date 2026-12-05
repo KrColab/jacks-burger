@@ -93,6 +93,36 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt'])
           && request.resource.data.status == 'cancelled'
           && request.resource.data.cancelledAt == request.time)
+        ||
+        (isAdmin()
+          && resource.data.status == 'accepted'
+          && request.resource.data.status == 'accepted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'firstName', 'lastName', 'phone', 'email',
+            'deliveryType', 'address', 'city', 'street', 'houseNo', 'floor',
+            'note', 'payment', 'items', 'subtotal', 'deliveryFee', 'total',
+            'estimatedMinutes', 'estimatedAt', 'editedAt'
+          ])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+          && (!('firstName' in request.resource.data) || (request.resource.data.firstName is string && request.resource.data.firstName.size() >= 2 && request.resource.data.firstName.size() <= 40))
+          && (!('lastName' in request.resource.data) || (request.resource.data.lastName is string && request.resource.data.lastName.size() >= 1 && request.resource.data.lastName.size() <= 40))
+          && request.resource.data.phone is string && request.resource.data.phone.size() >= 6 && request.resource.data.phone.size() <= 30
+          && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 100))
+          && (!('deliveryType' in request.resource.data) || request.resource.data.deliveryType in ['delivery', 'pickup'])
+          && request.resource.data.address is string && request.resource.data.address.size() >= 3 && request.resource.data.address.size() <= 220
+          && (!('city' in request.resource.data) || (request.resource.data.city is string && request.resource.data.city.size() <= 60))
+          && (!('street' in request.resource.data) || (request.resource.data.street is string && request.resource.data.street.size() <= 100))
+          && (!('houseNo' in request.resource.data) || (request.resource.data.houseNo is string && request.resource.data.houseNo.size() <= 20))
+          && (!('floor' in request.resource.data) || (request.resource.data.floor is string && request.resource.data.floor.size() <= 20))
+          && request.resource.data.note is string && request.resource.data.note.size() <= 400
+          && request.resource.data.payment in ['Hotovosť', 'Platobný terminál']
+          && request.resource.data.items is list && request.resource.data.items.size() >= 1 && request.resource.data.items.size() <= 50
+          && request.resource.data.subtotal is number && request.resource.data.subtotal > 0 && request.resource.data.subtotal <= 2000
+          && request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0 && request.resource.data.deliveryFee <= 50
+          && request.resource.data.total is number && request.resource.data.total > 0 && request.resource.data.total <= 2050
+          && (!('estimatedMinutes' in request.resource.data) || (request.resource.data.estimatedMinutes is number && request.resource.data.estimatedMinutes >= 30 && request.resource.data.estimatedMinutes <= 240))
+          && (!('estimatedAt' in request.resource.data) || request.resource.data.estimatedAt is number)
+          && request.resource.data.editedAt == request.time)
       );
 
       // Natrvalo odstrániť z histórie smie iba majiteľ (admin)

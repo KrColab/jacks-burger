@@ -54,6 +54,7 @@ let audioUnlocked = false;
 let historyFilter = "all";
 let historyDateFilter = "all";
 let pendingConfirmAction = null;
+let editState = null;
 
 /* ---------- Registrácia Service Workera (pre iPhone PWA & notifikácie) ---------- */
 if ("serviceWorker" in navigator) {
@@ -591,6 +592,590 @@ function deleteOrder(id, triggerBtn) {
   });
 }
 
+/* ---------- Editácia prijatej objednávky (len vlastník) ---------- */
+function detectMenuCat(name) {
+  if (typeof MENU === "undefined") return "";
+  const clean = String(name || "").replace(/\s*\(Menu\)$/, "");
+  if (MENU.burger?.items?.some((x) => x.name === clean)) return "burger";
+  if (MENU.pizza?.items?.some((x) => x.name === clean)) return "pizza";
+  if (MENU.minutky?.items?.some((x) => x.name === clean)) return "minutky";
+  if (MENU.napoje?.items?.some((x) => x.name === clean)) return "napoje";
+  if (MENU.prilohy?.groups?.some((g) => g.items?.some((x) => x.name === clean))) return "prilohy";
+  return "";
+}
+
+function detectMenuDeposit(name) {
+  if (typeof MENU === "undefined") return 0;
+  const item = MENU.napoje?.items?.find((x) => x.name === name);
+  return Number(item?.deposit || 0);
+}
+
+function isMenuBurgerItem(it) {
+  return it.cat === "burger" && (it.variant === "menu" || /\(Menu\)$/.test(it.name || ""));
+}
+
+function isCustomizableItem(it) {
+  return it.cat === "burger" || it.cat === "pizza";
+}
+
+function isMealItem(it) {
+  return it.cat === "burger" || it.cat === "pizza" || it.cat === "minutky";
+}
+
+function getMenuSauces() {
+  if (typeof MENU !== "undefined" && Array.isArray(MENU.burger?.menuSauces) && MENU.burger.menuSauces.length) {
+    return MENU.burger.menuSauces;
+  }
+  const grp = MENU?.prilohy?.groups?.find((g) => /omáčky/i.test(g.name || ""));
+  return grp ? grp.items.map((x) => x.name) : ["Kečup", "Tatárska omáčka"];
+}
+
+function getAddonGroups(cat = "") {
+  if (typeof MENU === "undefined" || !Array.isArray(MENU.prilohy?.groups)) return [];
+  return MENU.prilohy.groups
+    .filter((g) => g.addon)
+    .map((g) => ({
+      ...g,
+      items: cat
+        ? (g.items || []).filter((a) => !a.for || a.for.includes(cat))
+        : (g.items || [])
+    }))
+    .filter((g) => g.items.length > 0);
+}
+
+function getDeliveryZones() {
+  if (typeof DELIVERY === "undefined" || !Array.isArray(DELIVERY)) return [];
+  return DELIVERY.map((z) => ({
+    fee: Number(z.fee || 0),
+    freeFromMeals: Number(z.freeFromMeals || 1),
+    label: String(z.label || ""),
+    cond: String(z.cond || ""),
+    places: String(z.places || "")
+      .split(",")
+      .map((p) => p.trim())
+      .filter(Boolean)
+  }));
+}
+
+function calcEditDeliveryFee(deliveryType, city, items) {
+  if (deliveryType === "pickup") return 0;
+  const target = String(city || "").trim().toLowerCase();
+  const zone = getDeliveryZones().find((z) => z.places.some((p) => p.toLowerCase() === target));
+  if (!zone) return 0;
+  const meals = (items || []).reduce((sum, it) => sum + (isMealItem(it) ? Number(it.qty || 1) : 0), 0);
+  if (zone.fee === 0 || meals >= zone.freeFromMeals) return 0;
+  return zone.fee;
+}
+
+function buildAddItemCatalog() {
+  if (typeof MENU === "undefined") return [];
+  const groups = [];
+  if (MENU.burger?.items) {
+    groups.push({
+      label: "Burgre",
+      items: MENU.burger.items.map((x) => ({
+        name: x.name,
+        price: Number(x.price),
+        variant: "",
+        cat: "burger",
+        deposit: 0
+      }))
+    });
+    const extra = Number(MENU.burger.menuExtra || 0);
+    groups.push({
+      label: `Burger Menu (+${eur(extra)})`,
+      items: MENU.burger.items.map((x) => ({
+        name: `${x.name} (Menu)`,
+        price: Number((Number(x.price) + extra).toFixed(2)),
+        variant: "menu",
+        cat: "burger",
+        deposit: 0
+      }))
+    });
+  }
+  if (MENU.pizza?.items) {
+    groups.push({
+      label: "Pizza",
+      items: MENU.pizza.items.map((x) => ({
+        name: x.name,
+        price: Number(x.price),
+        variant: "",
+        cat: "pizza",
+        deposit: 0
+      }))
+    });
+  }
+  if (MENU.minutky?.items) {
+    groups.push({
+      label: "Minútky",
+      items: MENU.minutky.items.map((x) => ({
+        name: x.name,
+        price: Number(x.price),
+        variant: "",
+        cat: "minutky",
+        deposit: 0
+      }))
+    });
+  }
+  if (MENU.napoje?.items) {
+    groups.push({
+      label: "Nápoje",
+      items: MENU.napoje.items.map((x) => ({
+        name: x.name,
+        price: Number(x.price),
+        variant: "",
+        cat: "napoje",
+        deposit: Number(x.deposit || 0)
+      }))
+    });
+  }
+  if (MENU.prilohy?.groups) {
+    const sideItems = [];
+    MENU.prilohy.groups.forEach((g) => {
+      if (g.addon) return;
+      (g.items || []).forEach((x) => {
+        sideItems.push({
+          name: x.name,
+          price: Number(x.price),
+          variant: "",
+          cat: "prilohy",
+          deposit: 0
+        });
+      });
+    });
+    if (sideItems.length) groups.push({ label: "Prílohy a omáčky", items: sideItems });
+  }
+  return groups;
+}
+
+function calcEditItemUnitPrice(it) {
+  const addonsSum = (it.addons || []).reduce((s, a) => s + Number(a.price || 0), 0);
+  return Number((Number(it.basePrice || 0) + Number(it.deposit || 0) + addonsSum).toFixed(2));
+}
+
+function parseEditItemSauces(it, qty) {
+  const count = Math.max(1, Number(qty || 1));
+  let src = [];
+  if (Array.isArray(it.sauces) && it.sauces.length) {
+    src = it.sauces.map((s) => String(s || "").trim());
+  } else if (it.sauce) {
+    String(it.sauce)
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .forEach((part) => {
+        const m = part.match(/^(\d+)\s*[×x]\s*(.+)$/);
+        if (m) {
+          const n = Math.min(20, Math.max(1, Number(m[1])));
+          for (let i = 0; i < n; i += 1) src.push(m[2].trim());
+        } else {
+          src.push(part);
+        }
+      });
+  }
+  const out = src.slice(0, count);
+  while (out.length < count) out.push("");
+  return out;
+}
+
+function syncEditItemSauces(it) {
+  if (!isMenuBurgerItem(it)) {
+    it.sauces = [];
+    return;
+  }
+  const count = Math.max(1, Number(it.qty || 1));
+  const cur = Array.isArray(it.sauces) ? it.sauces.slice(0, count) : [];
+  while (cur.length < count) cur.push("");
+  it.sauces = cur;
+}
+
+function populateEditSelects(selectedCity) {
+  const addSel = $("#editAddItemSelect");
+  if (addSel) {
+    const groups = buildAddItemCatalog();
+    addSel.innerHTML = groups
+      .map(
+        (g) =>
+          `<optgroup label="${esc(g.label)}">${g.items
+            .map((it) => {
+              const totalUnit = Number((it.price + it.deposit).toFixed(2));
+              const val = JSON.stringify(it);
+              return `<option value="${esc(val)}">${esc(it.name)} (${eur(totalUnit)})</option>`;
+            })
+            .join("")}</optgroup>`
+      )
+      .join("");
+  }
+
+  const citySel = $("#editCity");
+  if (citySel) {
+    const zones = getDeliveryZones();
+    const known = new Set();
+    let html = `<option value="">— Vyberte obec —</option>` +
+      zones
+        .map((z) => {
+          const grpLabel = z.fee === 0 ? "Zadarmo" : `${z.label} (${z.cond})`;
+          const opts = z.places
+            .map((p) => {
+              known.add(p.toLowerCase());
+              return `<option value="${esc(p)}">${esc(p)}</option>`;
+            })
+            .join("");
+          return `<optgroup label="${esc(grpLabel)}">${opts}</optgroup>`;
+        })
+        .join("");
+    if (selectedCity && !known.has(selectedCity.toLowerCase())) {
+      html += `<option value="${esc(selectedCity)}">${esc(selectedCity)}</option>`;
+    }
+    citySel.innerHTML = html;
+    citySel.value = selectedCity || "";
+  }
+}
+
+function updateEditSummary(recalcDelivery = false) {
+  if (!editState) return;
+  const sub = Number(
+    editState.items.reduce((sum, it) => sum + calcEditItemUnitPrice(it) * Number(it.qty || 1), 0).toFixed(2)
+  );
+  const delivInput = $("#editDeliveryFee");
+  if (recalcDelivery && delivInput) {
+    const type = $("#editDeliveryType")?.value || "delivery";
+    const city = $("#editCity")?.value || "";
+    delivInput.value = String(calcEditDeliveryFee(type, city, editState.items));
+  }
+  const delivFee = Math.max(0, Number(delivInput?.value || 0) || 0);
+  const total = Number((sub + delivFee).toFixed(2));
+  const subEl = $("#editSubtotalVal");
+  const totEl = $("#editTotalVal");
+  if (subEl) subEl.textContent = eur(sub);
+  if (totEl) totEl.textContent = eur(total);
+}
+
+function syncEditAddressVisibility() {
+  const isPickup = $("#editDeliveryType")?.value === "pickup";
+  const wrap = $("#editAddressWrap");
+  if (wrap) wrap.hidden = isPickup;
+}
+
+function editAddonPickerHTML(it, idx) {
+  const groups = getAddonGroups(it.cat);
+  if (!groups.length) return "";
+  const activeNames = new Set((it.addons || []).map((a) => a.name));
+  return `<div class="epicker">
+    ${groups
+      .map(
+        (g) => `<div>
+          <div class="epicker__grp-lbl">${esc(g.name)}</div>
+          <div class="epicker__chips">
+            ${g.items
+              .map(
+                (a) =>
+                  `<button type="button" class="epicker__chip" aria-pressed="${activeNames.has(a.name)}" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}">${esc(a.name)} (+${eur(a.price)})</button>`
+              )
+              .join("")}
+          </div>
+        </div>`
+      )
+      .join("")}
+  </div>`;
+}
+
+function renderEditItems() {
+  const listEl = $("#editItemsList");
+  if (!listEl || !editState) return;
+  if (!editState.items.length) {
+    listEl.innerHTML = `<div class="empty-box" style="padding:14px">Objednávka nemá žiadne položky. Pridajte aspoň jednu z ponuky nižšie.</div>`;
+    return;
+  }
+
+  const menuSauces = getMenuSauces();
+  listEl.innerHTML = editState.items
+    .map((it, idx) => {
+      const unitPrice = calcEditItemUnitPrice(it);
+      const lineTotal = Number((unitPrice * it.qty).toFixed(2));
+      const saucesHTML = isMenuBurgerItem(it)
+        ? `<div class="eitem__sauces">
+             ${(it.sauces || [])
+               .map(
+                 (val, sIdx) => `<label class="eitem__sauce-row">
+                   <span>${it.qty > 1 ? `${sIdx + 1}. omáčka` : "Omáčka"} *</span>
+                   <select data-esauce-idx="${idx}" data-esauce-slot="${sIdx}">
+                     <option value="">— Vyberte —</option>
+                     ${menuSauces
+                       .map((s) => `<option value="${esc(s)}"${val === s ? " selected" : ""}>${esc(s)}</option>`)
+                       .join("")}
+                   </select>
+                 </label>`
+               )
+               .join("")}
+           </div>`
+        : "";
+
+      const addonsHTML = isCustomizableItem(it)
+        ? `<div class="eitem__addons">
+             ${(it.addons || [])
+               .map(
+                 (a) =>
+                   `<button type="button" class="epill" data-erm-addon-idx="${idx}" data-erm-addon-name="${esc(a.name)}">+ ${esc(a.name)} (+${eur(a.price)}) ×</button>`
+               )
+               .join("")}
+             <button type="button" class="epill-toggle" data-etoggle-picker="${idx}" aria-expanded="${editState.openPickerIdx === idx}">+ Prílohy</button>
+           </div>
+           ${editState.openPickerIdx === idx ? editAddonPickerHTML(it, idx) : ""}`
+        : "";
+
+      const subText =
+        Number(it.deposit) > 0
+          ? `${eur(it.basePrice)} + záloha ${eur(it.deposit)} / ks`
+          : `${eur(unitPrice)} / ks`;
+
+      return `<div class="eitem">
+        <div class="eitem__top">
+          <div class="eitem__info">
+            <div class="eitem__name">${esc(it.name)}</div>
+            <div class="eitem__sub">${subText}</div>
+          </div>
+          <div class="eitem__ctrl">
+            <button type="button" class="eqty-btn" data-eqty-idx="${idx}" data-eqty-d="-1" aria-label="Odobrať kus">−</button>
+            <span class="eqty-val">${it.qty}</span>
+            <button type="button" class="eqty-btn" data-eqty-idx="${idx}" data-eqty-d="1" aria-label="Pridať kus">+</button>
+            <span class="eitem__price">${eur(lineTotal)}</span>
+            <button type="button" class="eitem__del" data-edel-idx="${idx}" aria-label="Odstrániť položku">×</button>
+          </div>
+        </div>
+        ${saucesHTML}
+        ${addonsHTML}
+      </div>`;
+    })
+    .join("");
+}
+
+function closeEditModal() {
+  const modal = $("#adminEditModal");
+  if (!modal) return;
+  modal.hidden = true;
+  editState = null;
+  document.body.style.overflow = "";
+}
+
+function openEditModal(orderId) {
+  if (!db || userRole !== "admin") return;
+  const order = allOrders.find((o) => o.id === orderId && o.status === "accepted");
+  if (!order) return;
+
+  const items = (order.items || []).map((it) => {
+    const qty = Math.max(1, Number(it.qty || 1));
+    const cat = detectMenuCat(it.name);
+    const variant = it.variant || (/\(Menu\)$/.test(it.name || "") ? "menu" : "");
+    const addons = Array.isArray(it.addons)
+      ? it.addons
+          .map((a) => (typeof a === "string" ? { name: a, price: 0 } : { name: String(a.name || ""), price: Number(a.price || 0) }))
+          .filter((a) => a.name)
+      : [];
+    const deposit = Number(it.deposit !== undefined ? it.deposit : detectMenuDeposit(it.name)) || 0;
+    const addonsSum = addons.reduce((s, a) => s + a.price, 0);
+    const basePrice = Math.max(0, Number((Number(it.price || 0) - addonsSum - deposit).toFixed(2)));
+    const item = {
+      name: String(it.name || ""),
+      qty,
+      cat,
+      variant,
+      basePrice,
+      deposit,
+      addons,
+      sauces: []
+    };
+    if (isMenuBurgerItem(item)) {
+      item.sauces = parseEditItemSauces(it, qty);
+    }
+    return item;
+  });
+
+  editState = { orderId: order.id, order, items, openPickerIdx: null };
+  populateEditSelects(order.city || "");
+
+  const fullNameParts = String(order.name || "").trim().split(/\s+/);
+  const firstName = order.firstName || fullNameParts[0] || "";
+  const lastName = order.lastName || (fullNameParts.length > 1 ? fullNameParts.slice(1).join(" ") : "");
+  const isPickup = order.deliveryType === "pickup" || order.address === "Osobný odber";
+
+  $("#editFirstName").value = firstName;
+  $("#editLastName").value = lastName;
+  $("#editPhone").value = order.phone || "";
+  $("#editNote").value = order.note || "";
+  $("#editDeliveryType").value = isPickup ? "pickup" : "delivery";
+  $("#editPayment").value = /kart|termin/i.test(order.payment || "") ? "Platobný terminál" : "Hotovosť";
+  $("#editEta").value = String(order.estimatedMinutes || 45);
+  $("#editStreet").value = order.street || (!isPickup ? order.address || "" : "");
+  $("#editHouseNo").value = order.houseNo || "";
+  $("#editFloor").value = order.floor || "";
+  $("#editDeliveryFee").value = String(Number(order.deliveryFee || 0));
+
+  const errEl = $("#editOrderError");
+  if (errEl) errEl.hidden = true;
+  const saveBtn = $("#editSaveBtn");
+  if (saveBtn) {
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Uložiť zmeny";
+  }
+
+  syncEditAddressVisibility();
+  renderEditItems();
+  updateEditSummary(false);
+
+  const modal = $("#adminEditModal");
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function serializeSauceGroups(sauces) {
+  const clean = (Array.isArray(sauces) ? sauces : []).map((s) => String(s || "").trim()).filter(Boolean);
+  if (!clean.length) return "";
+  if (clean.length === 1) return clean[0];
+  const counts = new Map();
+  clean.forEach((s) => counts.set(s, (counts.get(s) || 0) + 1));
+  return [...counts.entries()].map(([name, cnt]) => `${cnt}× ${name}`).join(", ");
+}
+
+async function saveEditedOrder(e) {
+  e.preventDefault();
+  if (!db || userRole !== "admin" || !editState) return;
+
+  const errEl = $("#editOrderError");
+  errEl.hidden = true;
+  const showErr = (msg) => {
+    errEl.textContent = msg;
+    errEl.hidden = false;
+  };
+
+  if (!editState.items.length) {
+    showErr("Objednávka musí obsahovať aspoň 1 položku.");
+    return;
+  }
+  if (editState.items.length > 50) {
+    showErr("Objednávka môže mať maximálne 50 riadkov položiek.");
+    return;
+  }
+  for (let i = 0; i < editState.items.length; i += 1) {
+    const it = editState.items[i];
+    if (isMenuBurgerItem(it) && (it.sauces || []).some((s) => !s)) {
+      showErr(`Vyberte prosím omáčku pre ${it.name}.`);
+      return;
+    }
+  }
+
+  const firstName = $("#editFirstName").value.trim();
+  const lastName = $("#editLastName").value.trim();
+  const phone = $("#editPhone").value.trim();
+  const note = $("#editNote").value.trim();
+  const deliveryType = $("#editDeliveryType").value;
+  const payment = $("#editPayment").value;
+  const city = $("#editCity").value.trim();
+  const street = $("#editStreet").value.trim();
+  const houseNo = $("#editHouseNo").value.trim();
+  const floor = $("#editFloor").value.trim();
+  const eta = Math.round(Number($("#editEta").value));
+  const deliveryFee = Number(Number($("#editDeliveryFee").value || 0).toFixed(2));
+
+  if (firstName.length < 2) {
+    showErr("Zadajte prosím meno zákazníka (aspoň 2 znaky).");
+    return;
+  }
+  if (lastName.length < 1) {
+    showErr("Zadajte prosím priezvisko zákazníka.");
+    return;
+  }
+  if (phone.length < 6) {
+    showErr("Zadajte prosím platné telefónne číslo.");
+    return;
+  }
+  if (Number.isNaN(eta) || eta < 30 || eta > 240) {
+    showErr("Odhadovaný čas musí byť v rozsahu 30 až 240 minút.");
+    return;
+  }
+  if (Number.isNaN(deliveryFee) || deliveryFee < 0 || deliveryFee > 50) {
+    showErr("Cena donášky musí byť v rozsahu 0 až 50 €.");
+    return;
+  }
+
+  let address = "Osobný odber";
+  if (deliveryType === "delivery") {
+    const line = [street, houseNo].filter(Boolean).join(" ").trim();
+    if (!city || !line) {
+      showErr("Pri donáške vyberte obec a zadajte adresu.");
+      return;
+    }
+    address = [line, floor ? `posch. ${floor}` : "", city].filter(Boolean).join(", ");
+  }
+
+  const serializedItems = editState.items.map((it) => {
+    const unitPrice = calcEditItemUnitPrice(it);
+    const saucesList = isMenuBurgerItem(it) ? (it.sauces || []).filter(Boolean) : [];
+    const sauceSummary = serializeSauceGroups(saucesList);
+    return {
+      name: it.name,
+      price: unitPrice,
+      qty: Number(it.qty),
+      ...(Number(it.deposit) > 0 ? { deposit: Number(it.deposit) } : {}),
+      ...(it.variant ? { variant: it.variant } : {}),
+      ...(sauceSummary ? { sauce: sauceSummary } : {}),
+      ...(saucesList.length ? { sauces: saucesList } : {}),
+      ...(Array.isArray(it.addons) && it.addons.length
+        ? { addons: it.addons.map((a) => ({ name: a.name, price: Number(a.price) })) }
+        : {})
+    };
+  });
+
+  const subtotal = Number(
+    serializedItems.reduce((sum, it) => sum + Number(it.price) * Number(it.qty), 0).toFixed(2)
+  );
+  const total = Number((subtotal + deliveryFee).toFixed(2));
+  if (subtotal <= 0 || subtotal > 2000 || total <= 0 || total > 2050) {
+    showErr("Celková suma objednávky je mimo povoleného rozsahu.");
+    return;
+  }
+
+  const origOrder = editState.order;
+  const origEta = Number(origOrder.estimatedMinutes || 0);
+  const baseMs = origOrder.resolvedAt?.toMillis?.() ?? origOrder.createdAt?.toMillis?.() ?? Date.now();
+  const estimatedAt =
+    eta !== origEta || !origOrder.estimatedAt ? baseMs + eta * 60000 : Number(origOrder.estimatedAt);
+
+  const saveBtn = $("#editSaveBtn");
+  saveBtn.disabled = true;
+  saveBtn.textContent = "Ukladám…";
+
+  try {
+    await updateDoc(doc(db, "orders", editState.orderId), {
+      name: `${firstName} ${lastName}`.slice(0, 80),
+      firstName,
+      lastName,
+      phone,
+      deliveryType,
+      address,
+      city: deliveryType === "pickup" ? "" : city,
+      street: deliveryType === "pickup" ? "" : street,
+      houseNo: deliveryType === "pickup" ? "" : houseNo,
+      floor: deliveryType === "pickup" ? "" : floor,
+      note,
+      payment,
+      items: serializedItems,
+      subtotal,
+      deliveryFee,
+      total,
+      estimatedMinutes: eta,
+      estimatedAt,
+      editedAt: serverTimestamp()
+    });
+    closeEditModal();
+  } catch (err) {
+    console.error("Chyba uloženia úprav objednávky:", err);
+    showErr("Nepodarilo sa uložiť zmeny. Skontrolujte pripojenie a Firestore pravidlá.");
+    saveBtn.disabled = false;
+    saveBtn.textContent = "Uložiť zmeny";
+  }
+}
+
 function checkExpirations() {
   if (!db) return;
   const now = Date.now();
@@ -761,12 +1346,25 @@ function renderOrders() {
         .map((o) => {
           const etaClock = o.estimatedAt ? `Do ${fmtClock(o.estimatedAt)}` : o.estimatedMinutes ? `${o.estimatedMinutes} min` : "Prijatá";
           const etaRem = fmtRemainingEta(o.estimatedAt, now);
+          const editedAtMs = o.editedAt?.toMillis?.();
+          const metaLine = `${fmtDateTime(o)}${editedAtMs ? ` · upravené ${fmtClock(editedAtMs)}` : ""}`;
+          const btnsHtml =
+            userRole === "admin"
+              ? `<div class="aorder__btns aorder__btns--admin">
+                   <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
+                   <button type="button" class="abtn abtn--edit" data-edit-id="${esc(o.id)}">Upraviť</button>
+                   <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
+                 </div>`
+              : `<div class="aorder__btns">
+                   <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
+                   <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
+                 </div>`;
           return `
             <article class="aorder aorder--accepted" data-accepted-id="${esc(o.id)}">
               <div class="aorder__top">
                 <div>
                   <div class="aorder__customer">${esc(o.name || "Zákazník")}</div>
-                  <div class="aorder__meta">${esc(fmtDateTime(o))}</div>
+                  <div class="aorder__meta">${esc(metaLine)}</div>
                   <div class="aorder__pay">${paymentBadgeHTML(o.payment)}</div>
                 </div>
                 <div class="aorder__eta-badge${etaRem.late ? " is-late" : ""}">
@@ -777,10 +1375,7 @@ function renderOrders() {
 
               ${orderBodyHTML(o)}
 
-              <div class="aorder__btns">
-                <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
-                <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
-              </div>
+              ${btnsHtml}
             </article>`;
         })
         .join("");
@@ -1430,11 +2025,138 @@ $("#acceptedList").addEventListener("click", (e) => {
     completeOrder(doneBtn.dataset.completeId, doneBtn);
     return;
   }
+  const editBtn = e.target.closest("[data-edit-id]");
+  if (editBtn) {
+    openEditModal(editBtn.dataset.editId);
+    return;
+  }
   const cancelBtn = e.target.closest("[data-cancel-id]");
   if (cancelBtn) {
     cancelOrder(cancelBtn.dataset.cancelId, cancelBtn);
   }
 });
+
+$("#adminEditModal").addEventListener("click", (e) => {
+  if (e.target.closest("[data-edit-close]")) {
+    closeEditModal();
+    return;
+  }
+  if (!editState) return;
+
+  const qtyBtn = e.target.closest("[data-eqty-idx]");
+  if (qtyBtn) {
+    const idx = Number(qtyBtn.dataset.eqtyIdx);
+    const delta = Number(qtyBtn.dataset.eqtyD);
+    const it = editState.items[idx];
+    if (!it) return;
+    it.qty += delta;
+    if (it.qty <= 0) {
+      editState.items.splice(idx, 1);
+      if (editState.openPickerIdx === idx) editState.openPickerIdx = null;
+      else if (editState.openPickerIdx !== null && editState.openPickerIdx > idx) editState.openPickerIdx -= 1;
+    } else {
+      syncEditItemSauces(it);
+    }
+    renderEditItems();
+    updateEditSummary(true);
+    return;
+  }
+
+  const delBtn = e.target.closest("[data-edel-idx]");
+  if (delBtn) {
+    const idx = Number(delBtn.dataset.edelIdx);
+    editState.items.splice(idx, 1);
+    if (editState.openPickerIdx === idx) editState.openPickerIdx = null;
+    else if (editState.openPickerIdx !== null && editState.openPickerIdx > idx) editState.openPickerIdx -= 1;
+    renderEditItems();
+    updateEditSummary(true);
+    return;
+  }
+
+  const togglePickerBtn = e.target.closest("[data-etoggle-picker]");
+  if (togglePickerBtn) {
+    const idx = Number(togglePickerBtn.dataset.etogglePicker);
+    editState.openPickerIdx = editState.openPickerIdx === idx ? null : idx;
+    renderEditItems();
+    return;
+  }
+
+  const pickBtn = e.target.closest("[data-epick-idx]");
+  if (pickBtn) {
+    const idx = Number(pickBtn.dataset.epickIdx);
+    const it = editState.items[idx];
+    if (!it) return;
+    const name = pickBtn.dataset.epickName;
+    const price = Number(pickBtn.dataset.epickPrice);
+    if (!Array.isArray(it.addons)) it.addons = [];
+    const existsIdx = it.addons.findIndex((a) => a.name === name);
+    if (existsIdx >= 0) it.addons.splice(existsIdx, 1);
+    else it.addons.push({ name, price });
+    renderEditItems();
+    updateEditSummary(false);
+    return;
+  }
+
+  const rmAddonBtn = e.target.closest("[data-erm-addon-idx]");
+  if (rmAddonBtn) {
+    const idx = Number(rmAddonBtn.dataset.ermAddonIdx);
+    const it = editState.items[idx];
+    if (!it) return;
+    it.addons = (it.addons || []).filter((a) => a.name !== rmAddonBtn.dataset.ermAddonName);
+    renderEditItems();
+    updateEditSummary(false);
+    return;
+  }
+
+  if (e.target.closest("#editAddItemBtn")) {
+    const sel = $("#editAddItemSelect");
+    if (!sel || !sel.value) return;
+    try {
+      const picked = JSON.parse(sel.value);
+      const newItem = {
+        name: String(picked.name || ""),
+        qty: 1,
+        cat: String(picked.cat || detectMenuCat(picked.name)),
+        variant: String(picked.variant || ""),
+        basePrice: Number(picked.price || 0),
+        deposit: Number(picked.deposit || 0),
+        addons: [],
+        sauces: []
+      };
+      syncEditItemSauces(newItem);
+      editState.items.push(newItem);
+      renderEditItems();
+      updateEditSummary(true);
+    } catch {
+      // ignoruj neplatnú hodnotu
+    }
+  }
+});
+
+$("#adminEditModal").addEventListener("change", (e) => {
+  if (!editState) return;
+  const sauceSel = e.target.closest("[data-esauce-idx]");
+  if (sauceSel) {
+    const idx = Number(sauceSel.dataset.esauceIdx);
+    const slot = Number(sauceSel.dataset.esauceSlot);
+    const it = editState.items[idx];
+    if (it) {
+      syncEditItemSauces(it);
+      it.sauces[slot] = sauceSel.value;
+    }
+    return;
+  }
+  if (e.target.id === "editDeliveryType") {
+    syncEditAddressVisibility();
+    updateEditSummary(true);
+  } else if (e.target.id === "editCity") {
+    updateEditSummary(true);
+  } else if (e.target.id === "editDeliveryFee") {
+    updateEditSummary(false);
+  }
+});
+
+$("#editOrderForm").addEventListener("submit", saveEditedOrder);
 
 $("#historyList").addEventListener("click", (e) => {
   const delBtn = e.target.closest("[data-delete-id]");
@@ -1472,7 +2194,13 @@ $("#confirmOkBtn").addEventListener("click", async () => {
 });
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("#adminConfirmModal").hidden) closeConfirmModal();
+  if (e.key === "Escape") {
+    if (!$("#adminEditModal").hidden) {
+      closeEditModal();
+      return;
+    }
+    if (!$("#adminConfirmModal").hidden) closeConfirmModal();
+  }
 });
 
 if (configured && auth) {
