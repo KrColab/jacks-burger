@@ -187,7 +187,8 @@ const MENU = {
         items: [
           { name: "Cheddar", price: 0.5, desc: "1 plátok", for: ["burger"] },
           { name: "Eidam", price: 1.5, desc: "50 g", for: ["pizza"] },
-          { name: "Hermelín", price: 1.5, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Hermelín", price: 1.5, desc: "50 g", for: ["pizza"] },
+          { name: "Grilovaný hermelín", price: 3.0, desc: "120 g", for: ["burger"] },
           { name: "Mozzarella", price: 1.5, desc: "50 g", for: ["pizza"] },
           { name: "Niva", price: 1.5, desc: "50 g", for: ["pizza"] }
         ]
