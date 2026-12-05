@@ -20,11 +20,11 @@
 .login-wrap[hidden] { display: none; }
 .login-card {
   width: min(420px, 100%);
-  background: var(--card);
-  border: 1px solid var(--border);
+  background: linear-gradient(180deg, #1d1d22 0%, #16161a 100%);
+  border: 1px solid rgba(255, 255, 255, .1);
   border-radius: var(--r-lg);
-  padding: 32px 26px;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, .55);
+  padding: 34px 28px;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, .62);
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -46,6 +46,7 @@
   margin: -6px 0 4px;
   text-align: center;
   font-size: 14px;
+  line-height: 20px;
   color: var(--muted);
 }
 .login-form {
@@ -64,19 +65,41 @@
 }
 .afield input {
   width: 100%;
+  box-sizing: border-box;
   padding: 12px 14px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--canvas);
-  color: var(--text);
+  border: 1px solid #3F3F46;
+  background: #111114;
+  color: #FFFFFF;
   font: 400 15px/20px var(--font);
+  transition: border-color .15s, box-shadow .15s;
+}
+.afield input::placeholder {
+  color: #71717A;
+}
+.afield input:hover {
+  border-color: #52525B;
 }
 .afield input:focus {
   outline: none;
   border-color: var(--flame);
   box-shadow: var(--glow);
 }
-.login-form__btn { width: 100%; margin-top: 4px; }
+.afield input:-webkit-autofill,
+.afield input:-webkit-autofill:hover,
+.afield input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #111114 inset;
+  box-shadow: 0 0 0 1000px #111114 inset;
+  -webkit-text-fill-color: #FFFFFF;
+  caret-color: #FFFFFF;
+}
+.login-form__btn {
+  width: 100%;
+  margin-top: 4px;
+  padding: 13px 18px;
+  font-size: 15px;
+  justify-content: center;
+}
 .login-card__back {
   text-align: center;
   font-size: 13px;
@@ -1309,14 +1332,29 @@
 }
 .esummary__row--input input {
   width: 96px;
-  padding: 4px 8px;
+  padding: 6px 10px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--elevated);
-  color: var(--text);
-  font: 600 13px/16px var(--font);
+  border: 1.5px solid #52525B;
+  background: #101014;
+  color: #FFFFFF;
+  font: 700 15px/18px var(--font);
   text-align: right;
   font-variant-numeric: tabular-nums;
+}
+.pinput::-webkit-outer-spin-button,
+.pinput::-webkit-inner-spin-button,
+.esummary__row--input input::-webkit-outer-spin-button,
+.esummary__row--input input::-webkit-inner-spin-button,
+.efield input[type="number"]::-webkit-outer-spin-button,
+.efield input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.pinput,
+.esummary__row--input input,
+.efield input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 .esummary__total {
   display: flex;
@@ -1498,27 +1536,50 @@
 .pfield {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
-.pfield span {
-  font: 600 11px/14px var(--font);
-  color: var(--muted);
+.pfield > span {
+  font: 600 11.5px/15px var(--font);
+  color: var(--text-2);
+}
+.pinput-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
 }
 .pinput {
-  width: 96px;
-  padding: 7px 10px;
+  width: 116px;
+  box-sizing: border-box;
+  padding: 9px 28px 9px 12px;
   border-radius: var(--r-sm);
-  border: 1px solid var(--border-strong);
-  background: var(--canvas);
-  color: var(--text);
-  font: 600 14px/18px var(--font);
+  border: 1.5px solid #52525B;
+  background: #101014;
+  color: #FFFFFF;
+  font: 700 17px/22px var(--font);
   text-align: right;
   font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.pinput:hover {
+  border-color: #71717A;
 }
 .pinput:focus {
   outline: none;
   border-color: var(--flame);
+  background: #0C0C0F;
   box-shadow: var(--glow);
+}
+.prow.is-changed .pinput {
+  color: var(--gold-soft);
+  border-color: rgba(234, 179, 8, .75);
+}
+.pinput-unit {
+  position: absolute;
+  right: 11px;
+  font: 700 15px/1 var(--font);
+  color: var(--gold);
+  pointer-events: none;
 }
 
 @media (max-width: 600px) {

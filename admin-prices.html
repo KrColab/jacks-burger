@@ -16,7 +16,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=30">
+  <link rel="stylesheet" href="css/admin.css?v=31">
 </head>
 
 <body class="admin-body">
@@ -31,13 +31,13 @@
         Firebase ešte nie je nakonfigurovaný. Doplňte údaje do <code>js/firebase-config.js</code>.
       </div>
 
-      <form id="loginForm" class="login-form">
-        <div class="field">
+      <form id="loginForm" class="login-form" novalidate>
+        <div class="afield">
           <label for="loginEmail">E-mail</label>
           <input id="loginEmail" name="email" type="email" required autocomplete="username"
-            placeholder="jacksburgerdelivery@gmail.com">
+            placeholder="user@example.com">
         </div>
-        <div class="field">
+        <div class="afield">
           <label for="loginPass">Heslo</label>
           <input id="loginPass" name="password" type="password" required autocomplete="current-password"
             placeholder="••••••••">
@@ -95,7 +95,8 @@
           <button type="button" class="filter-pill" data-pcat="prilohy" aria-selected="false">Prílohy a omáčky</button>
           <button type="button" class="filter-pill" data-pcat="delivery" aria-selected="false">Donáška</button>
         </div>
-        <input type="search" id="pricesSearch" class="prices-search" placeholder="Hľadať položku alebo obec…" aria-label="Hľadať položku">
+        <input type="search" id="pricesSearch" class="prices-search" placeholder="Hľadať položku alebo obec…"
+          aria-label="Hľadať položku">
       </div>
 
       <div id="pricesContainer" class="psections"></div>
@@ -107,7 +108,8 @@
     <div class="cmodal__backdrop" data-reset-close></div>
     <div class="cmodal__panel">
       <h3 class="cmodal__title" id="resetConfirmTitle">Obnoviť pôvodné ceny</h3>
-      <p class="cmodal__desc">Všetky zmenené ceny, zálohy a poplatky za donášku sa vrátia na pôvodné hodnoty z ponuky. Táto zmena sa hneď prejaví na hlavnej stránke.</p>
+      <p class="cmodal__desc">Všetky zmenené ceny, zálohy a poplatky za donášku sa vrátia na pôvodné hodnoty z ponuky.
+        Táto zmena sa hneď prejaví na hlavnej stránke.</p>
       <div class="cmodal__actions">
         <button type="button" class="btn btn--ghost" data-reset-close>Zrušiť</button>
         <button type="button" class="abtn abtn--reject" id="confirmResetBtn">Obnoviť pôvodné</button>
@@ -116,7 +118,7 @@
   </div>
 
   <script src="js/data.js?v=27"></script>
-  <script type="module" src="js/admin-prices.js?v=30"></script>
+  <script type="module" src="js/admin-prices.js?v=31"></script>
 </body>
 
 </html>

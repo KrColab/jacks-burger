@@ -123,8 +123,11 @@ function renderRowItem({ key, name, meta, priceVal, defaultVal, depositVal = nul
   const depositField =
     depositVal !== null
       ? `<label class="pfield">
-           <span>Záloha (€)</span>
-           <input type="number" step="0.01" min="0" max="50" class="pinput" data-pkind="deposit" data-pkey="${esc(key)}" value="${fmtInputNum(depositVal)}">
+           <span>Záloha</span>
+           <div class="pinput-wrap">
+             <input type="number" inputmode="decimal" step="0.01" min="0" max="50" class="pinput" data-pkind="deposit" data-pkey="${esc(key)}" value="${fmtInputNum(depositVal)}">
+             <span class="pinput-unit" aria-hidden="true">€</span>
+           </div>
          </label>`
       : "";
 
@@ -140,8 +143,11 @@ function renderRowItem({ key, name, meta, priceVal, defaultVal, depositVal = nul
     <div class="prow__inputs">
       ${depositField}
       <label class="pfield">
-        <span>Cena (€)</span>
-        <input type="number" step="0.01" min="0" max="500" class="pinput" data-pkind="item" data-pkey="${esc(key)}" value="${fmtInputNum(priceVal)}">
+        <span>Cena</span>
+        <div class="pinput-wrap">
+          <input type="number" inputmode="decimal" step="0.01" min="0" max="500" class="pinput" data-pkind="item" data-pkey="${esc(key)}" value="${fmtInputNum(priceVal)}">
+          <span class="pinput-unit" aria-hidden="true">€</span>
+        </div>
       </label>
     </div>
   </div>`;
@@ -166,8 +172,11 @@ function renderPrices() {
         </div>
         <div class="prow__inputs">
           <label class="pfield">
-            <span>Príplatok (€)</span>
-            <input type="number" step="0.10" min="0" max="50" class="pinput" data-pkind="menuExtra" value="${fmtInputNum(draft.burgerMenuExtra)}">
+            <span>Príplatok</span>
+            <div class="pinput-wrap">
+              <input type="number" inputmode="decimal" step="0.10" min="0" max="50" class="pinput" data-pkind="menuExtra" value="${fmtInputNum(draft.burgerMenuExtra)}">
+              <span class="pinput-unit" aria-hidden="true">€</span>
+            </div>
           </label>
         </div>
       </div>`);
@@ -291,8 +300,11 @@ function renderPrices() {
         </div>
         <div class="prow__inputs">
           <label class="pfield">
-            <span>Cena donášky (€)</span>
-            <input type="number" step="0.50" min="0" max="50" class="pinput" data-pkind="delivery" data-pkey="${k}" value="${fmtInputNum(val)}">
+            <span>Donáška</span>
+            <div class="pinput-wrap">
+              <input type="number" inputmode="decimal" step="0.50" min="0" max="50" class="pinput" data-pkind="delivery" data-pkey="${k}" value="${fmtInputNum(val)}">
+              <span class="pinput-unit" aria-hidden="true">€</span>
+            </div>
           </label>
         </div>
       </div>`;
