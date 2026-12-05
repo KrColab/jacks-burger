@@ -3,6 +3,7 @@
    ===================================================================== */
 
 import { getFirebaseServices, ORDER_TIMEOUT_MS } from "./firebase-config.js";
+import { subscribePriceOverrides } from "./prices-sync.js";
 import {
   onAuthStateChanged,
   signInAnonymously
@@ -268,6 +269,72 @@ function cartTotal() {
 
 function cartDepositTotal() {
   return Number(cart.reduce((sum, it) => sum + Number(it.deposit || 0) * it.qty, 0).toFixed(2));
+}
+
+function refreshCartPricesFromMenu() {
+  if (typeof MENU === "undefined" || !cart.length) return;
+  let changed = false;
+  cart.forEach((it) => {
+    const clean = String(it.name || "").replace(/\s*\(Menu\)$/, "");
+    let nextBase = it.basePrice;
+    if (it.cat === "burger") {
+      const m = MENU.burger?.items?.find((x) => x.name === clean);
+      if (m) {
+        nextBase = isMenuBurger(it)
+          ? Number((Number(m.price) + Number(MENU.burger.menuExtra || 0)).toFixed(2))
+          : Number(m.price);
+      }
+    } else if (it.cat === "pizza" || it.cat === "minutky" || it.cat === "napoje") {
+      const m = MENU[it.cat]?.items?.find((x) => x.name === it.name);
+      if (m) nextBase = Number(m.price);
+    } else if (it.cat === "prilohy") {
+      for (const g of MENU.prilohy?.groups || []) {
+        if (g.addon) continue;
+        const m = (g.items || []).find((x) => x.name === it.name);
+        if (m) {
+          nextBase = Number(m.price);
+          break;
+        }
+      }
+    }
+    if (nextBase !== it.basePrice) {
+      it.basePrice = nextBase;
+      changed = true;
+    }
+
+    if (it.cat === "napoje") {
+      const nextDep = detectDeposit(it.name);
+      if (nextDep !== Number(it.deposit || 0)) {
+        it.deposit = nextDep;
+        changed = true;
+      }
+    }
+
+    if (isCustomizable(it)) {
+      const addonMap = new Map();
+      getAddonGroups(it.cat).forEach((g) => {
+        (g.items || []).forEach((a) => addonMap.set(a.name, Number(a.price)));
+      });
+      const units = normalizeItemUnitAddons(it, it.qty);
+      units.forEach((slot) => {
+        slot.forEach((a) => {
+          if (addonMap.has(a.name) && addonMap.get(a.name) !== Number(a.price)) {
+            a.price = addonMap.get(a.name);
+            changed = true;
+          }
+        });
+      });
+      it.unitAddons = units;
+      it.addons = units[0] || [];
+    }
+
+    const nextUnitPrice = calcItemPrice(it.basePrice, it.addons, it.deposit || 0);
+    if (nextUnitPrice !== it.price) {
+      it.price = nextUnitPrice;
+      changed = true;
+    }
+  });
+  if (changed) saveJSON(CART_KEY, cart);
 }
 
 function isMeal(it) {
@@ -1588,6 +1655,11 @@ if (configured && db) {
       console.warn("Načítanie stavu online objednávok zlyhalo:", err);
     }
   );
+  subscribePriceOverrides(db, () => {
+    refreshCartPricesFromMenu();
+    populateCitySelect();
+    renderCart();
+  });
 }
 
 if (configured && auth) {

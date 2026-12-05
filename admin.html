@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=29">
+  <link rel="stylesheet" href="css/admin.css?v=30">
 </head>
 
 <body class="admin-body">
@@ -89,6 +89,14 @@
       <div class="awarn awarn--paused" id="orderingPausedAdminWarn" hidden>
         Online objednávky sú momentálne <strong>VYPNUTÉ</strong>. Na hlavnej stránke sa zobrazuje oznam o pozastavení a zákazníci nemôžu odosielať objednávky.
       </div>
+      <!-- Správa cien (len vlastník) -->
+      <section class="admin-card-link" id="adminPricesCard" hidden>
+        <div class="admin-card-link__info">
+          <h2 class="admin-card-link__title">Správa cien</h2>
+          <p class="admin-card-link__desc">Úprava cien burgrov, pízz, minútok, nápojov, záloh, príloh a donášky.</p>
+        </div>
+        <a class="btn btn--primary btn--sm" href="admin-prices.html">Upraviť ceny</a>
+      </section>
       <!-- Nové objednávky (pending) -->
       <section class="admin-sec" id="pendingSection">
         <div class="admin-sec__head">
@@ -252,7 +260,7 @@
   </div>
 
   <script src="js/data.js?v=27"></script>
-  <script type="module" src="js/admin.js?v=29"></script>
+  <script type="module" src="js/admin.js?v=30"></script>
 </body>
 
 </html>

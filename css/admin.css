@@ -1338,3 +1338,199 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Karta odkazu v Admin dashboarde ---------- */
+.admin-card-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  border: 1px solid var(--border-strong);
+}
+.admin-card-link[hidden] { display: none; }
+.admin-card-link__title {
+  margin: 0 0 4px;
+  font: 700 18px/22px var(--head);
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  color: var(--text);
+}
+.admin-card-link__desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+
+/* ---------- Stránka Správa cien ---------- */
+.prices-main { gap: 20px; }
+.prices-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.prices-search {
+  min-width: 220px;
+  flex: 0 1 280px;
+  padding: 8px 12px;
+  border-radius: 9999px;
+  border: 1px solid var(--border-strong);
+  background: var(--card);
+  color: var(--text);
+  font: 400 13px/18px var(--font);
+}
+.prices-search:focus {
+  outline: none;
+  border-color: var(--flame);
+  box-shadow: var(--glow);
+}
+
+.pbanner {
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  font-size: 13.5px;
+  line-height: 19px;
+  font-weight: 500;
+}
+.pbanner[hidden] { display: none; }
+.pbanner--ok {
+  background: rgba(34, 197, 94, .12);
+  border: 1px solid rgba(34, 197, 94, .4);
+  color: #86EFAC;
+}
+.pbanner--err {
+  background: rgba(239, 68, 68, .14);
+  border: 1px solid rgba(239, 68, 68, .45);
+  color: #FCA5A5;
+}
+
+.psections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.psec {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.psec__title {
+  margin: 0;
+  font: 700 20px/24px var(--head);
+  text-transform: uppercase;
+  letter-spacing: .02em;
+  color: var(--text);
+}
+.psub {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.psub__title {
+  margin: 0;
+  font: 700 12px/16px var(--font);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--flame);
+}
+.psec__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  border: 1px solid var(--border);
+  transition: border-color .15s, background .15s;
+}
+.prow--accent {
+  border-color: rgba(249, 115, 22, .35);
+}
+.prow.is-changed {
+  border-color: rgba(234, 179, 8, .65);
+  background: rgba(234, 179, 8, .06);
+}
+.prow__info { min-width: 0; flex: 1; }
+.prow__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font: 600 14.5px/20px var(--font);
+  color: var(--text);
+}
+.prow__meta {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: var(--muted);
+}
+.ptag {
+  display: inline-flex;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font: 600 11px/14px var(--font);
+}
+.ptag--changed {
+  background: rgba(234, 179, 8, .18);
+  border: 1px solid rgba(234, 179, 8, .45);
+  color: var(--gold-soft);
+}
+.prow__inputs {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex: none;
+}
+.pfield {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pfield span {
+  font: 600 11px/14px var(--font);
+  color: var(--muted);
+}
+.pinput {
+  width: 96px;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--canvas);
+  color: var(--text);
+  font: 600 14px/18px var(--font);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.pinput:focus {
+  outline: none;
+  border-color: var(--flame);
+  box-shadow: var(--glow);
+}
+
+@media (max-width: 600px) {
+  .admin-card-link {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .admin-card-link .btn { text-align: center; }
+  .prow {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .prow__inputs { justify-content: flex-end; }
+  .prices-search { flex: 1 1 100%; max-width: none; }
+}

@@ -3,6 +3,7 @@
    ===================================================================== */
 
 import { getFirebaseServices, ADMIN_EMAIL, STAFF_EMAILS } from "./firebase-config.js";
+import { subscribePriceOverrides } from "./prices-sync.js";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -1770,10 +1771,12 @@ function fmtOrderCount(n) {
 
 function applyRoleUI() {
   const ctrl = $("#orderingModeCtrl");
+  const pricesCard = $("#adminPricesCard");
   const roleBadge = $("#roleBadge");
   const histTitle = $("#historyTitle");
   const dateFilters = $("#historyDateFilters");
   if (ctrl) ctrl.hidden = userRole !== "admin";
+  if (pricesCard) pricesCard.hidden = userRole !== "admin";
   if (dateFilters) dateFilters.hidden = userRole !== "admin";
   if (roleBadge) {
     if (userRole === "staff") {
@@ -2248,6 +2251,10 @@ if (configured && auth) {
     subscribeOrderingSettings();
     subscribeOrders();
   });
+}
+
+if (configured && db) {
+  subscribePriceOverrides(db);
 }
 
 document.addEventListener("visibilitychange", () => {

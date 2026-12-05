@@ -141,6 +141,19 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // Dynamický cenník (čítajú všetci návštevníci webu, upravuje iba vlastník)
+    match /settings/prices {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['burgerMenuExtra', 'items', 'deposits', 'delivery', 'updatedAt'])
+        && (!('burgerMenuExtra' in request.resource.data) || (request.resource.data.burgerMenuExtra is number && request.resource.data.burgerMenuExtra >= 0 && request.resource.data.burgerMenuExtra <= 50))
+        && (!('items' in request.resource.data) || request.resource.data.items is map)
+        && (!('deposits' in request.resource.data) || request.resource.data.deposits is map)
+        && (!('delivery' in request.resource.data) || request.resource.data.delivery is map)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // Všetky ostatné kolekcie sú zakázané
     match /{document=**} {
       allow read, write: if false;

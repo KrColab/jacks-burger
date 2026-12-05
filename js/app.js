@@ -415,6 +415,10 @@
   renderHours();
   renderStatus();
   setInterval(() => { renderNotice(); renderStatus(); renderHours(); }, 60000);
+  window.addEventListener("jacks:prices-updated", () => {
+    render();
+    renderZones();
+  });
   $("#year").textContent = new Date().getFullYear();
 })();
 
