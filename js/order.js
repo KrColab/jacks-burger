@@ -82,6 +82,14 @@ function saveJSON(key, val) {
   }
 }
 
+function removeStorageKey(key) {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // ignoruj chybu
+  }
+}
+
 /* ---------- Košík & prílohy k jedlám ---------- */
 function detectCat(name) {
   if (typeof MENU === "undefined") return "";
@@ -1315,18 +1323,22 @@ async function submitOrder(e) {
       ]);
     }
 
-    saveJSON(CUSTOMER_KEY, {
-      firstName,
-      lastName,
-      phone,
-      email,
-      city,
-      street,
-      houseNo,
-      floor,
-      deliveryType,
-      payment
-    });
+    if (form.rememberCustomer && form.rememberCustomer.checked) {
+      saveJSON(CUSTOMER_KEY, {
+        firstName,
+        lastName,
+        phone,
+        email,
+        city,
+        street,
+        houseNo,
+        floor,
+        deliveryType,
+        payment
+      });
+    } else {
+      removeStorageKey(CUSTOMER_KEY);
+    }
     cart = [];
     openAddonKey = null;
     pendingAssignAddon = null;
@@ -1500,30 +1512,36 @@ function bindEvents() {
   // Prepínanie Donáška / Osobný odber a zoznam obcí
   populateCitySelect();
   const form = $("#orderForm");
-  const saved = loadJSON(CUSTOMER_KEY, {});
-  if (saved.firstName) {
-    form.firstName.value = saved.firstName;
-  } else if (saved.name) {
-    const parts = String(saved.name).trim().split(/\s+/);
-    form.firstName.value = parts[0] || "";
-    if (!saved.lastName && parts.length > 1) {
-      form.lastName.value = parts.slice(1).join(" ");
+  const saved = loadJSON(CUSTOMER_KEY, null);
+  const hasSavedCustomer = Boolean(saved && typeof saved === "object" && Object.keys(saved).length > 0);
+  if (hasSavedCustomer) {
+    if (saved.firstName) {
+      form.firstName.value = saved.firstName;
+    } else if (saved.name) {
+      const parts = String(saved.name).trim().split(/\s+/);
+      form.firstName.value = parts[0] || "";
+      if (!saved.lastName && parts.length > 1) {
+        form.lastName.value = parts.slice(1).join(" ");
+      }
+    }
+    if (saved.lastName) form.lastName.value = saved.lastName;
+    if (saved.phone) form.phone.value = saved.phone;
+    if (saved.email) form.email.value = saved.email;
+    if (saved.city) form.city.value = saved.city;
+    if (saved.street) form.street.value = saved.street;
+    if (saved.houseNo) form.houseNo.value = saved.houseNo;
+    if (saved.floor) form.floor.value = saved.floor;
+    if (saved.deliveryType) {
+      const r = form.querySelector(`input[name="deliveryType"][value="${saved.deliveryType}"]`);
+      if (r) r.checked = true;
+    }
+    if (saved.payment) {
+      const p = form.querySelector(`input[name="payment"][value="${saved.payment}"]`);
+      if (p) p.checked = true;
     }
   }
-  if (saved.lastName) form.lastName.value = saved.lastName;
-  if (saved.phone) form.phone.value = saved.phone;
-  if (saved.email) form.email.value = saved.email;
-  if (saved.city) form.city.value = saved.city;
-  if (saved.street) form.street.value = saved.street;
-  if (saved.houseNo) form.houseNo.value = saved.houseNo;
-  if (saved.floor) form.floor.value = saved.floor;
-  if (saved.deliveryType) {
-    const r = form.querySelector(`input[name="deliveryType"][value="${saved.deliveryType}"]`);
-    if (r) r.checked = true;
-  }
-  if (saved.payment) {
-    const p = form.querySelector(`input[name="payment"][value="${saved.payment}"]`);
-    if (p) p.checked = true;
+  if (form.rememberCustomer) {
+    form.rememberCustomer.checked = hasSavedCustomer;
   }
 
   const syncAddressVisibility = () => {
@@ -1539,6 +1557,8 @@ function bindEvents() {
       renderCart();
     } else if (e.target.name === "city") {
       renderCart();
+    } else if (e.target.name === "rememberCustomer" && !e.target.checked) {
+      removeStorageKey(CUSTOMER_KEY);
     }
   });
   syncAddressVisibility();
