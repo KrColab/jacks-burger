@@ -485,7 +485,11 @@ function openOrderConfirm({ order, title, desc, confirmLabel, onConfirm }) {
   if (!modal || !order) return;
   const itemsHtml = (order.items || [])
     .map((it) => {
-      const extras = [it.sauce ? `Omáčka: ${it.sauce}` : "", ...addonNames(it).map((n) => `+ ${n}`)].filter(Boolean);
+      const extras = [
+        it.sauce ? `Omáčka: ${it.sauce}` : "",
+        ...addonNames(it).map((n) => `+ ${n}`),
+        Number(it.deposit) > 0 ? `záloha ${eur(Number(it.deposit) * Number(it.qty || 1))}` : ""
+      ].filter(Boolean);
       return `<li><b>${it.qty}×</b> ${esc(it.name)}${extras.length ? ` <span style="color:var(--muted)">(${esc(extras.join(", "))})</span>` : ""}</li>`;
     })
     .join("");
@@ -611,7 +615,11 @@ function orderBodyHTML(o) {
             .map((n) => `<span class="aorder__addon-tag">+ ${esc(n)}</span>`)
             .join(" ")}</div>`
         : "";
-      return `<li><div class="aorder__item-main"><span><b>${it.qty}×</b> ${esc(it.name)}</span>${sauceHtml}${addonsHtml}</div><span>${eur(it.price * it.qty)}</span></li>`;
+      const depositHtml =
+        Number(it.deposit) > 0
+          ? `<div class="aorder__item-deposit">vrátane zálohy ${eur(Number(it.deposit) * Number(it.qty || 1))}</div>`
+          : "";
+      return `<li><div class="aorder__item-main"><span><b>${it.qty}×</b> ${esc(it.name)}</span>${sauceHtml}${addonsHtml}${depositHtml}</div><span>${eur(it.price * it.qty)}</span></li>`;
     })
     .join("");
 
@@ -802,7 +810,11 @@ function renderOrders() {
           const addonsHtml = names.length
             ? `<div class="horder__item-addons">Prílohy: ${names.map((n) => `+ ${esc(n)}`).join(", ")}</div>`
             : "";
-          return `<li><div class="horder__item-main"><span><b>${it.qty}×</b> ${esc(it.name)}</span>${sauceHtml}${addonsHtml}</div><span class="horder__item-price">${eur(it.price * it.qty)}</span></li>`;
+          const depositHtml =
+            Number(it.deposit) > 0
+              ? `<div class="horder__item-deposit">vrátane zálohy ${eur(Number(it.deposit) * Number(it.qty || 1))}</div>`
+              : "";
+          return `<li><div class="horder__item-main"><span><b>${it.qty}×</b> ${esc(it.name)}</span>${sauceHtml}${addonsHtml}${depositHtml}</div><span class="horder__item-price">${eur(it.price * it.qty)}</span></li>`;
         })
         .join("");
 

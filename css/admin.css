@@ -541,6 +541,12 @@
   color: var(--gold-soft);
   font-weight: 600;
 }
+.aorder__item-deposit {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+}
 
 .aorder__totals {
   display: flex;
@@ -847,6 +853,13 @@
   line-height: 17px;
   color: var(--gold-soft);
   font-weight: 500;
+}
+.horder__item-deposit {
+  margin-top: 2px;
+  padding-left: 12px;
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--muted);
 }
 .horder__note {
   padding: 7px 10px;

@@ -24,7 +24,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=16">
-  <link rel="stylesheet" href="css/order.css?v=19">
+  <link rel="stylesheet" href="css/order.css?v=22">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -464,6 +464,10 @@
             <span>Medzisúčet položiek</span>
             <span id="cartSubtotal">0,00 €</span>
           </div>
+          <div class="cart-summary__subrow cart-summary__subrow--muted" id="cartDepositRow" hidden>
+            <span>z toho záloha za obaly</span>
+            <span id="cartDepositVal">0,00 €</span>
+          </div>
           <div class="cart-summary__subrow" id="cartDeliveryRow">
             <span id="cartDeliveryLabel">Donáška</span>
             <span id="cartDeliveryFee">0,00 €</span>
@@ -576,9 +580,9 @@
 
   <div class="order-toast" id="orderToast" role="status" aria-live="polite" hidden></div>
 
-  <script src="js/data.js?v=21"></script>
-  <script src="js/app.js?v=16"></script>
-  <script type="module" src="js/order.js?v=19"></script>
+  <script src="js/data.js?v=22"></script>
+  <script src="js/app.js?v=22"></script>
+  <script type="module" src="js/order.js?v=22"></script>
 </body>
 
 </html>

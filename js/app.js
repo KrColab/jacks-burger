@@ -229,7 +229,7 @@
         </div>`;
     } else {
       actions = `<div class="item__actions">
-          <button type="button" class="item__add" data-add-name="${esc(it.name)}" data-add-price="${it.price}" data-add-variant="" data-add-cat="${esc(catKey)}">+ Do košíka</button>
+          <button type="button" class="item__add" data-add-name="${esc(it.name)}" data-add-price="${it.price}" data-add-variant="" data-add-cat="${esc(catKey)}" data-add-deposit="${it.deposit || 0}">+ Do košíka</button>
         </div>`;
     }
     const tagList = it.tag ? [].concat(it.tag) : [];

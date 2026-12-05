@@ -93,9 +93,15 @@ function detectCat(name) {
   return "";
 }
 
-function calcItemPrice(basePrice, addons) {
+function detectDeposit(name) {
+  if (typeof MENU === "undefined") return 0;
+  const item = MENU.napoje?.items?.find((x) => x.name === name);
+  return Number(item?.deposit || 0);
+}
+
+function calcItemPrice(basePrice, addons, deposit = 0) {
   const extra = (addons || []).reduce((sum, a) => sum + Number(a.price || 0), 0);
-  return Number((Number(basePrice || 0) + extra).toFixed(2));
+  return Number((Number(basePrice || 0) + Number(deposit || 0) + extra).toFixed(2));
 }
 
 function normalizeCart(raw) {
@@ -106,10 +112,12 @@ function normalizeCart(raw) {
       : [];
     const basePrice = Number(it.basePrice !== undefined ? it.basePrice : it.price || 0);
     const cat = it.cat || detectCat(it.name);
+    const deposit = Number(it.deposit !== undefined ? it.deposit : detectDeposit(it.name)) || 0;
     return {
       name: String(it.name || ""),
       basePrice,
-      price: calcItemPrice(basePrice, addons),
+      deposit,
+      price: calcItemPrice(basePrice, addons, deposit),
       qty: Math.max(1, Number(it.qty || 1)),
       variant: it.variant || "",
       cat,
@@ -154,6 +162,10 @@ function cartCount() {
 
 function cartTotal() {
   return cart.reduce((sum, it) => sum + it.price * it.qty, 0);
+}
+
+function cartDepositTotal() {
+  return Number(cart.reduce((sum, it) => sum + Number(it.deposit || 0) * it.qty, 0).toFixed(2));
 }
 
 function isMeal(it) {
@@ -270,13 +282,15 @@ function populateCitySelect() {
   if (current) sel.value = current;
 }
 
-function addToCart(name, price, variant, cat) {
+function addToCart(name, price, variant, cat, deposit = 0) {
   const resolvedCat = cat || detectCat(name);
+  const dep = Number(deposit || detectDeposit(name) || 0);
   const idx = cart.findIndex(
     (it) =>
       it.name === name &&
       (it.variant || "") === (variant || "") &&
       (it.cat || "") === resolvedCat &&
+      Number(it.deposit || 0) === dep &&
       !(it.sauce || "") &&
       (!it.addons || it.addons.length === 0)
   );
@@ -287,7 +301,8 @@ function addToCart(name, price, variant, cat) {
     cart.push({
       name,
       basePrice: base,
-      price: base,
+      deposit: dep,
+      price: calcItemPrice(base, [], dep),
       qty: 1,
       variant: variant || "",
       cat: resolvedCat,
@@ -314,7 +329,7 @@ function addAddonToItem(cartIdx, addonName, addonPrice) {
   if (!Array.isArray(it.addons)) it.addons = [];
   if (it.addons.some((a) => a.name === addonName)) return false;
   it.addons.push({ name: addonName, price: Number(addonPrice) });
-  it.price = calcItemPrice(it.basePrice, it.addons);
+  it.price = calcItemPrice(it.basePrice, it.addons, it.deposit || 0);
   saveJSON(CART_KEY, cart);
   renderCart();
   return true;
@@ -330,7 +345,7 @@ function toggleAddonOnItem(cartIdx, addonName, addonPrice) {
   } else {
     it.addons.push({ name: addonName, price: Number(addonPrice) });
   }
-  it.price = calcItemPrice(it.basePrice, it.addons);
+  it.price = calcItemPrice(it.basePrice, it.addons, it.deposit || 0);
   saveJSON(CART_KEY, cart);
   renderCart();
 }
@@ -339,7 +354,7 @@ function removeAddonFromItem(cartIdx, addonName) {
   const it = cart[cartIdx];
   if (!it || !Array.isArray(it.addons)) return;
   it.addons = it.addons.filter((a) => a.name !== addonName);
-  it.price = calcItemPrice(it.basePrice, it.addons);
+  it.price = calcItemPrice(it.basePrice, it.addons, it.deposit || 0);
   saveJSON(CART_KEY, cart);
   renderCart();
 }
@@ -490,7 +505,11 @@ function renderCart() {
           <div class="cart-row__main">
             <div class="cart-row__info">
               <div class="cart-row__name">${esc(it.name)}</div>
-              <div class="cart-row__sub">${eur(it.price)} / ks</div>
+              <div class="cart-row__sub">${
+                Number(it.deposit) > 0
+                  ? `${eur(it.basePrice)} + záloha ${eur(it.deposit)} / ks`
+                  : `${eur(it.price)} / ks`
+              }</div>
             </div>
             <div class="cart-row__ctrl">
               <button type="button" class="qty-btn" data-qty-idx="${idx}" data-qty-d="-1" aria-label="Odobrať kus">−</button>
@@ -515,6 +534,14 @@ function renderCart() {
 
   const subEl = $("#cartSubtotal");
   if (subEl) subEl.textContent = eur(subtotal);
+
+  const depositSum = cartDepositTotal();
+  const depRowEl = $("#cartDepositRow");
+  const depValEl = $("#cartDepositVal");
+  if (depRowEl && depValEl) {
+    depRowEl.hidden = depositSum <= 0;
+    depValEl.textContent = eur(depositSum);
+  }
 
   const delivRowEl = $("#cartDeliveryRow");
   const delivLblEl = $("#cartDeliveryLabel");
@@ -742,7 +769,11 @@ function renderMyOrders() {
             Array.isArray(it.addons) && it.addons.length
               ? `<div class="my-order__addons">+ ${it.addons.map((a) => esc(a.name)).join(", + ")}</div>`
               : "";
-          return `<li><div><span>${it.qty}× ${esc(it.name)}</span>${sauceHtml}${addonsHtml}</div><span>${eur(it.price * it.qty)}</span></li>`;
+          const depositHtml =
+            Number(it.deposit) > 0
+              ? `<div class="my-order__deposit">vrátane zálohy ${eur(Number(it.deposit) * Number(it.qty || 1))}</div>`
+              : "";
+          return `<li><div><span>${it.qty}× ${esc(it.name)}</span>${sauceHtml}${addonsHtml}${depositHtml}</div><span>${eur(it.price * it.qty)}</span></li>`;
         })
         .join("");
 
@@ -960,6 +991,7 @@ async function submitOrder(e) {
       name: it.name,
       price: Number(it.price),
       qty: Number(it.qty),
+      ...(Number(it.deposit) > 0 ? { deposit: Number(it.deposit) } : {}),
       ...(it.variant ? { variant: it.variant } : {}),
       ...(it.sauce ? { sauce: it.sauce } : {}),
       ...(Array.isArray(it.addons) && it.addons.length
@@ -1045,7 +1077,7 @@ function bindEvents() {
   $("#menuOut").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-add-name]");
     if (btn) {
-      addToCart(btn.dataset.addName, btn.dataset.addPrice, btn.dataset.addVariant, btn.dataset.addCat || "");
+      addToCart(btn.dataset.addName, btn.dataset.addPrice, btn.dataset.addVariant, btn.dataset.addCat || "", Number(btn.dataset.addDeposit || 0));
       return;
     }
 

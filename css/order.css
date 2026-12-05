@@ -501,6 +501,12 @@
   color: var(--text-2);
 }
 .cart-summary__subrow[hidden] { display: none; }
+.cart-summary__subrow--muted {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--muted);
+  padding-left: 10px;
+}
 .cart-summary__free {
   color: #86EFAC;
   font-weight: 700;
@@ -770,6 +776,12 @@
   font-size: 12px;
   line-height: 16px;
   color: var(--gold-soft);
+  padding-left: 12px;
+}
+.my-order__deposit {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--muted);
   padding-left: 12px;
 }
 .my-order__delivery {

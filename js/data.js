@@ -147,10 +147,10 @@ const MENU = {
   napoje: {
     title: "Nápoje",
     items: [
-      { name: "Coca-Cola", price: 2.0, desc: "PET 0,5 l" },
-      { name: "Fanta", price: 2.0, desc: "PET 0,5 l" },
-      { name: "Sprite", price: 2.0, desc: "PET 0,5 l" },
-      { name: "Pilsner Urquell", price: 3.0, desc: "sklo 0,5 l · alkoholický nápoj", tag: "18+" }
+      { name: "Coca-Cola", price: 2.0, deposit: 0.15, desc: "PET 0,5 l · záloha za obal +0,15 €" },
+      { name: "Fanta", price: 2.0, deposit: 0.15, desc: "PET 0,5 l · záloha za obal +0,15 €" },
+      { name: "Sprite", price: 2.0, deposit: 0.15, desc: "PET 0,5 l · záloha za obal +0,15 €" },
+      { name: "Pilsner Urquell", price: 3.0, deposit: 0.13, desc: "sklo 0,5 l · alkoholický nápoj · záloha za fľašu +0,13 €", tag: "18+" }
     ]
   },
 
