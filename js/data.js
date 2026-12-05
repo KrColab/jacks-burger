@@ -205,6 +205,9 @@ const MENU = {
           { name: "Brokolica", price: 1.0, desc: "50 g", for: ["pizza"] },
           { name: "Olivy", price: 1.0, desc: "50 g", for: ["pizza"] },
           { name: "Feferóny", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
+          { name: "Chilli nite", price: 2.0, desc: "10 g", for: ["pizza"] },
+          { name: "Kyslé uhorky", price: 1.0, desc: "50 g", for: ["burger"] },
+          { name: "Avokádo", price: 1.0, desc: "30 g", for: ["burger"] },
           { name: "Ananás", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
           { name: "Vajíčko", price: 1.0, desc: "1 ks", for: ["burger", "pizza"] }
         ]

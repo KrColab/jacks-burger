@@ -113,17 +113,23 @@ function normalizeCart(raw) {
     const basePrice = Number(it.basePrice !== undefined ? it.basePrice : it.price || 0);
     const cat = it.cat || detectCat(it.name);
     const deposit = Number(it.deposit !== undefined ? it.deposit : detectDeposit(it.name)) || 0;
-    return {
+    const qty = Math.max(1, Number(it.qty || 1));
+    const item = {
       name: String(it.name || ""),
       basePrice,
       deposit,
       price: calcItemPrice(basePrice, addons, deposit),
-      qty: Math.max(1, Number(it.qty || 1)),
+      qty,
       variant: it.variant || "",
       cat,
       sauce: String(it.sauce || ""),
+      sauces: Array.isArray(it.sauces) ? it.sauces : undefined,
       addons
     };
+    const sauces = normalizeItemSauces(item, qty);
+    item.sauces = sauces;
+    item.sauce = sauces[0] || "";
+    return item;
   });
 }
 
@@ -133,6 +139,28 @@ function isCustomizable(it) {
 
 function isMenuBurger(it) {
   return it.cat === "burger" && (it.variant === "menu" || /\(Menu\)$/.test(it.name || ""));
+}
+
+function normalizeItemSauces(it, qty) {
+  if (!isMenuBurger(it)) return [];
+  const count = Math.max(1, Number(qty || it.qty || 1));
+  const src = Array.isArray(it.sauces)
+    ? it.sauces.map((s) => String(s || ""))
+    : it.sauce
+      ? [String(it.sauce)]
+      : [];
+  const out = src.slice(0, count);
+  while (out.length < count) out.push("");
+  return out;
+}
+
+function formatSauceGroups(sauces) {
+  const clean = (Array.isArray(sauces) ? sauces : []).map((s) => String(s || "").trim()).filter(Boolean);
+  if (!clean.length) return [];
+  if (clean.length === 1) return [clean[0]];
+  const counts = new Map();
+  clean.forEach((s) => counts.set(s, (counts.get(s) || 0) + 1));
+  return [...counts.entries()].map(([name, cnt]) => `${cnt}× ${name}`);
 }
 
 function getMenuSauces() {
@@ -291,14 +319,17 @@ function addToCart(name, price, variant, cat, deposit = 0) {
       (it.variant || "") === (variant || "") &&
       (it.cat || "") === resolvedCat &&
       Number(it.deposit || 0) === dep &&
-      !(it.sauce || "") &&
       (!it.addons || it.addons.length === 0)
   );
   if (idx >= 0) {
     cart[idx].qty += 1;
+    if (isMenuBurger(cart[idx])) {
+      cart[idx].sauces = normalizeItemSauces(cart[idx], cart[idx].qty);
+      cart[idx].sauce = cart[idx].sauces[0] || "";
+    }
   } else {
     const base = Number(price);
-    cart.push({
+    const newItem = {
       name,
       basePrice: base,
       deposit: dep,
@@ -307,18 +338,26 @@ function addToCart(name, price, variant, cat, deposit = 0) {
       variant: variant || "",
       cat: resolvedCat,
       sauce: "",
+      sauces: [],
       addons: []
-    });
+    };
+    if (isMenuBurger(newItem)) {
+      newItem.sauces = [""];
+    }
+    cart.push(newItem);
   }
   saveJSON(CART_KEY, cart);
   renderCart();
   showToast(`Pridané: ${name}`);
 }
 
-function setItemSauce(cartIdx, sauce) {
+function setItemSauce(cartIdx, slotIdx, sauce) {
   const it = cart[cartIdx];
   if (!it) return;
-  it.sauce = String(sauce || "");
+  const sauces = normalizeItemSauces(it, it.qty);
+  sauces[slotIdx] = String(sauce || "");
+  it.sauces = sauces;
+  it.sauce = sauces[0] || "";
   saveJSON(CART_KEY, cart);
   renderCart();
 }
@@ -373,6 +412,9 @@ function changeQty(idx, delta) {
   if (cart[idx].qty <= 0) {
     cart.splice(idx, 1);
     adjustOpenIdxAfterRemoval(idx);
+  } else if (isMenuBurger(cart[idx])) {
+    cart[idx].sauces = normalizeItemSauces(cart[idx], cart[idx].qty);
+    cart[idx].sauce = cart[idx].sauces[0] || "";
   }
   saveJSON(CART_KEY, cart);
   renderCart();
@@ -486,15 +528,24 @@ function renderCart() {
              </div>`
           : "";
 
+        const menuSauces = getMenuSauces();
+        const itemSauces = normalizeItemSauces(it, it.qty);
         const menuSauceHTML = isMenuBurger(it)
-          ? `<div class="cart-row__sauce">
-               <label class="cart-sauce__lbl" for="cartSauce-${idx}">Omáčka k hranolkám *</label>
-               <select id="cartSauce-${idx}" class="cart-sauce__select${!it.sauce ? " is-empty" : ""}" data-sauce-idx="${idx}" required>
-                 <option value="">— Vyberte omáčku —</option>
-                 ${getMenuSauces()
-            .map((s) => `<option value="${esc(s)}"${it.sauce === s ? " selected" : ""}>${esc(s)}</option>`)
+          ? `<div class="cart-row__sauces">
+               ${itemSauces
+            .map((val, sIdx) => {
+              const lbl = it.qty > 1 ? `Omáčka k hranolkám (${sIdx + 1}. menu) *` : "Omáčka k hranolkám *";
+              return `<div class="cart-row__sauce">
+                <label class="cart-sauce__lbl" for="cartSauce-${idx}-${sIdx}">${lbl}</label>
+                <select id="cartSauce-${idx}-${sIdx}" class="cart-sauce__select${!val ? " is-empty" : ""}" data-sauce-idx="${idx}" data-sauce-slot="${sIdx}" required>
+                  <option value="">— Vyberte omáčku —</option>
+                  ${menuSauces
+                    .map((s) => `<option value="${esc(s)}"${val === s ? " selected" : ""}>${esc(s)}</option>`)
+                    .join("")}
+                </select>
+              </div>`;
+            })
             .join("")}
-               </select>
              </div>`
           : "";
 
@@ -762,8 +813,18 @@ function renderMyOrders() {
           : "";
       const itemsHtml = (o.items || [])
         .map((it) => {
-          const sauceHtml = it.sauce
-            ? `<div class="my-order__sauce">Omáčka k hranolkám: ${esc(it.sauce)}</div>`
+          const sGroups =
+            Array.isArray(it.sauces) && it.sauces.length
+              ? formatSauceGroups(it.sauces)
+              : it.sauce
+                ? [String(it.sauce)]
+                : [];
+          const sauceLabel =
+            Array.isArray(it.sauces) && it.sauces.length > 1
+              ? "Omáčky k hranolkám"
+              : "Omáčka k hranolkám";
+          const sauceHtml = sGroups.length
+            ? `<div class="my-order__sauce">${sauceLabel}: ${esc(sGroups.join(", "))}</div>`
             : "";
           const addonsHtml =
             Array.isArray(it.addons) && it.addons.length
@@ -885,13 +946,17 @@ async function submitOrder(e) {
     return;
   }
 
-  const missingSauceIdx = cart.findIndex((it) => isMenuBurger(it) && !it.sauce);
-  if (missingSauceIdx >= 0) {
-    errEl.textContent = "Vyberte prosím omáčku k hranolkám pre každé burger menu.";
-    errEl.hidden = false;
-    const sel = $(`#cartSauce-${missingSauceIdx}`);
-    if (sel) sel.focus();
-    return;
+  for (let i = 0; i < cart.length; i += 1) {
+    if (!isMenuBurger(cart[i])) continue;
+    const sauces = normalizeItemSauces(cart[i], cart[i].qty);
+    const emptySlot = sauces.findIndex((s) => !s);
+    if (emptySlot >= 0) {
+      errEl.textContent = "Vyberte prosím omáčku k hranolkám pre každé burger menu.";
+      errEl.hidden = false;
+      const sel = $(`#cartSauce-${i}-${emptySlot}`);
+      if (sel) sel.focus();
+      return;
+    }
   }
 
   const form = e.currentTarget;
@@ -987,17 +1052,22 @@ async function submitOrder(e) {
     const subtotal = Number(cartTotal().toFixed(2));
     const deliveryFee = Number(deliv.fee.toFixed(2));
     const total = Number((subtotal + deliveryFee).toFixed(2));
-    const items = cart.map((it) => ({
-      name: it.name,
-      price: Number(it.price),
-      qty: Number(it.qty),
-      ...(Number(it.deposit) > 0 ? { deposit: Number(it.deposit) } : {}),
-      ...(it.variant ? { variant: it.variant } : {}),
-      ...(it.sauce ? { sauce: it.sauce } : {}),
-      ...(Array.isArray(it.addons) && it.addons.length
-        ? { addons: it.addons.map((a) => ({ name: a.name, price: Number(a.price) })) }
-        : {})
-    }));
+    const items = cart.map((it) => {
+      const saucesList = isMenuBurger(it) ? normalizeItemSauces(it, it.qty).filter(Boolean) : [];
+      const sauceSummary = formatSauceGroups(saucesList).join(", ");
+      return {
+        name: it.name,
+        price: Number(it.price),
+        qty: Number(it.qty),
+        ...(Number(it.deposit) > 0 ? { deposit: Number(it.deposit) } : {}),
+        ...(it.variant ? { variant: it.variant } : {}),
+        ...(sauceSummary ? { sauce: sauceSummary } : {}),
+        ...(saucesList.length ? { sauces: saucesList } : {}),
+        ...(Array.isArray(it.addons) && it.addons.length
+          ? { addons: it.addons.map((a) => ({ name: a.name, price: Number(a.price) })) }
+          : {})
+      };
+    });
     const expiresAt = Date.now() + ORDER_TIMEOUT_MS;
 
     const newOrderPayload = {
@@ -1167,7 +1237,7 @@ function bindEvents() {
   $("#cartItems").addEventListener("change", (e) => {
     const sauceSel = e.target.closest("[data-sauce-idx]");
     if (!sauceSel) return;
-    setItemSauce(Number(sauceSel.dataset.sauceIdx), sauceSel.value);
+    setItemSauce(Number(sauceSel.dataset.sauceIdx), Number(sauceSel.dataset.sauceSlot || 0), sauceSel.value);
   });
 
   $("#cartBtn").addEventListener("click", () => openModal("cartModal"));

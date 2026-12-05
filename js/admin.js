@@ -396,6 +396,18 @@ function addonNames(it) {
     .filter(Boolean);
 }
 
+function sauceGroups(it) {
+  if (Array.isArray(it?.sauces) && it.sauces.length) {
+    const clean = it.sauces.map((s) => String(s || "").trim()).filter(Boolean);
+    if (!clean.length) return [];
+    if (clean.length === 1) return [clean[0]];
+    const counts = new Map();
+    clean.forEach((s) => counts.set(s, (counts.get(s) || 0) + 1));
+    return [...counts.entries()].map(([name, cnt]) => `${cnt}× ${name}`);
+  }
+  return it?.sauce ? [String(it.sauce)] : [];
+}
+
 function fmtAddress(o) {
   const addr = String(o?.address || "").trim();
   const city = String(o?.city || "").trim();
@@ -485,8 +497,10 @@ function openOrderConfirm({ order, title, desc, confirmLabel, onConfirm }) {
   if (!modal || !order) return;
   const itemsHtml = (order.items || [])
     .map((it) => {
+      const sGroups = sauceGroups(it);
+      const sauceLbl = Array.isArray(it.sauces) && it.sauces.length > 1 ? "Omáčky" : "Omáčka";
       const extras = [
-        it.sauce ? `Omáčka: ${it.sauce}` : "",
+        sGroups.length ? `${sauceLbl}: ${sGroups.join(", ")}` : "",
         ...addonNames(it).map((n) => `+ ${n}`),
         Number(it.deposit) > 0 ? `záloha ${eur(Number(it.deposit) * Number(it.qty || 1))}` : ""
       ].filter(Boolean);
@@ -606,8 +620,12 @@ function fmtRemainingEta(estimatedAt, now = Date.now()) {
 function orderBodyHTML(o) {
   const itemsHtml = (o.items || [])
     .map((it) => {
-      const sauceHtml = it.sauce
-        ? `<div class="aorder__item-sauce"><span class="aorder__addon-lbl">Omáčka:</span> <span class="aorder__sauce-tag">${esc(it.sauce)}</span></div>`
+      const sGroups = sauceGroups(it);
+      const sauceLbl = Array.isArray(it.sauces) && it.sauces.length > 1 ? "Omáčky:" : "Omáčka:";
+      const sauceHtml = sGroups.length
+        ? `<div class="aorder__item-sauce"><span class="aorder__addon-lbl">${sauceLbl}</span> ${sGroups
+            .map((s) => `<span class="aorder__sauce-tag">${esc(s)}</span>`)
+            .join(" ")}</div>`
         : "";
       const names = addonNames(it);
       const addonsHtml = names.length
@@ -803,8 +821,11 @@ function renderOrders() {
       }`;
       const itemsHtml = (o.items || [])
         .map((it) => {
-          const sauceHtml = it.sauce
-            ? `<div class="horder__item-sauce">Omáčka k hranolkám: ${esc(it.sauce)}</div>`
+          const sGroups = sauceGroups(it);
+          const sauceLbl =
+            Array.isArray(it.sauces) && it.sauces.length > 1 ? "Omáčky k hranolkám" : "Omáčka k hranolkám";
+          const sauceHtml = sGroups.length
+            ? `<div class="horder__item-sauce">${sauceLbl}: ${esc(sGroups.join(", "))}</div>`
             : "";
           const names = addonNames(it);
           const addonsHtml = names.length

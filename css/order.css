@@ -303,13 +303,18 @@
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
 }
+.cart-row__sauces {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
 .cart-row__sauce {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border-subtle);
 }
 .cart-sauce__lbl {
   font: 600 12.5px/16px var(--font);
