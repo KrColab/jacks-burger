@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=12">
+  <link rel="stylesheet" href="css/admin.css?v=14">
 </head>
 
 <body class="admin-body">
@@ -68,6 +68,7 @@
           </div>
         </div>
         <div class="admin-top__actions">
+          <button type="button" class="btn btn--ghost btn--sm btn--ok" id="orderingToggleBtn" aria-pressed="true">Online objednávky: Zapnuté</button>
           <button type="button" class="btn btn--ghost btn--sm" id="notifBtn">Povoliť notifikácie</button>
           <button type="button" class="btn btn--ghost btn--sm" id="soundBtn" aria-pressed="true">Aktivovať zvuk</button>
           <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">Odhlásiť sa</button>
@@ -80,6 +81,9 @@
     </header>
 
     <main class="wrap admin-main">
+      <div class="awarn awarn--paused" id="orderingPausedAdminWarn" hidden>
+        Online objednávky sú momentálne <strong>VYPNUTÉ</strong>. Na hlavnej stránke sa zobrazuje oznam o pozastavení a zákazníci nemôžu odosielať objednávky.
+      </div>
       <!-- Nové objednávky (pending) -->
       <section class="admin-sec" id="pendingSection">
         <div class="admin-sec__head">
@@ -113,8 +117,7 @@
     </main>
   </div>
 
-  <script type="module" src="js/admin.js?v=12"></script>
-  </script>
+  <script type="module" src="js/admin.js?v=14"></script>
 </body>
 
 </html>

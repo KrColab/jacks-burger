@@ -10,7 +10,7 @@
    closable: true = návštevník môže oznam zavrieť krížikom
    ===================================================================== */
 const ANNOUNCEMENT = {
-  enabled: true,
+  enabled: false,
   type: "info",
   title: "Oznam",
   text: "Online objednávky momentálne ešte nie sú spustené",
@@ -45,7 +45,7 @@ const SPECIAL_HOURS = [
    a údajov od dodávateľov (žemľa, omáčky, syry, obaly, olej…).
    ===================================================================== */
 
-const SHOW_ALLERGENS = false; // true = zobraziť alergény na stránke, false = dočasne skryť
+const SHOW_ALLERGENS = true; // true = zobraziť alergény na stránke, false = dočasne skryť
 const ORDER_TEST_MODE = true; // true = zobrazí v košíku oznam o testovacej prevádzke, false = skryť pri ostrom spustení
 
 const ALLERGEN_LIST = {
@@ -87,18 +87,18 @@ const MENU = {
       "Sweet chilli"
     ],
     items: [
-      { name: "Tennessee", price: 9.5, tag: "Vegetariánsky", desc: "Domáca žemľa, domáca BBQ omáčka, poľníček, 120 g grilovaný hermelín, brusnicová omáčka, volské oko, rukola, majonéza" },
-      { name: "Florida", price: 10.0, desc: "Domáca žemľa, domáca horčicovo-medová omáčka, lolo šalát, domáca karamelizovaná červená cibuľa, paradajka, 150 g marinovaný kurací steak, cheddar, rukola, grilovaný ananás", tag: "Kuracie" },
-      { name: "Oklahoma", price: 10.5, desc: "Domáca žemľa, sriracha mayo, ľadový šalát, červená cibuľa, 160 g mleté hovädzie mäso, cheddar, slaninka" },
-      { name: "New York", price: 10.5, desc: "Domáca žemľa, domáca BBQ omáčka, lolo šalát, 160 g mleté hovädzie KRAVA&CO, cheddar, paradajka, kyslá uhorka, rukola, domáca horčicovo-medová mayo" },
-      { name: "Alabama", price: 10.5, desc: "Domáca žemľa, domáca BBQ omáčka, poľníček, avokádo, paradajka, karamelizovaná červená cibuľa, 160 g mleté hovädzie KRAVA&CO, cheddar, volské oko, domáca slanina, majonéza" },
-      { name: "Kentucky", price: 10.5, desc: "Domáca žemľa, domáca BBQ omáčka, lolo šalát, paradajka, kyslá uhorka, čerstvá červená cibuľa, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca slanina, rukola, majonéza" },
-      { name: "Texas", price: 10.5, desc: "Domáca žemľa, chilli omáčka, lolo šalát, tortilla chips, paradajka, kyslá uhorka, čerstvá červená cibuľa, jalapeños, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca slanina, rukola, majonéza", tag: "Pikantný" },
-      { name: "Kansas", price: 10.5, desc: "Domáca žemľa, domáca horčicovo-medová omáčka, poľníček, domáca slanina, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca karamelizovaná červená cibuľa, nakladané kukuričky" },
-      { name: "Ohio", price: 10.5, desc: "Domáca žemľa, cesnaková omáčka, rukola, 2× domáca slanina, 160 g mleté hovädzie KRAVA&CO, cheddar, brusnicová omáčka, hranolky" },
-      { name: "Jack Daniel´s", price: 10.5, desc: "Domáca žemľa, poľníček, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca karamelizovaná červená cibuľka, volské oko, domáca slanina, rukola, originál BBQ omáčka JACK DANIELS" },
-      { name: "Nevada", price: 14.0, desc: "Domáca žemľa, domáca BBQ omáčka, lolo šalát, 2× 160 g mleté hovädzie KRAVA&CO, 2× cheddar, 4× domáca slanina, volské oko, majonéza", tag: "Double" },
-      { name: "Vermont", price: 14.0, desc: "Domáca žemľa, domáca cesnaková omáčka, lolo šalát, 160 g mleté hovädzie KRAVA&CO, cheddar, 4× domáca slanina, grilovaný hermelín, brusnicová omáčka, majonéza", tag: "Double" }
+      { name: "Tennessee", price: 9.5, tag: "Vegetariánsky", al: [1, 3, 7, 10, 11], desc: "Domáca žemľa, domáca BBQ omáčka, poľníček, 120 g grilovaný hermelín, brusnicová omáčka, volské oko, rukola, majonéza" },
+      { name: "Florida", price: 10.0, al: [1, 7, 11], desc: "Domáca žemľa, domáca horčicovo-medová omáčka, lolo šalát, domáca karamelizovaná červená cibuľa, paradajka, 150 g marinovaný kurací steak, cheddar, rukola, grilovaný ananás", tag: "Kuracie" },
+      { name: "Oklahoma", price: 10.5, al: [1, 7, 11], desc: "Domáca žemľa, sriracha mayo, ľadový šalát, červená cibuľa, 160 g mleté hovädzie mäso, cheddar, slaninka" },
+      { name: "New York", price: 10.5, al: [1, 7, 10, 11], desc: "Domáca žemľa, domáca BBQ omáčka, lolo šalát, 160 g mleté hovädzie KRAVA&CO, cheddar, paradajka, kyslá uhorka, rukola, domáca horčicovo-medová mayo" },
+      { name: "Alabama", price: 10.5, al: [1, 3, 7, 10, 11], desc: "Domáca žemľa, domáca BBQ omáčka, poľníček, avokádo, paradajka, karamelizovaná červená cibuľa, 160 g mleté hovädzie KRAVA&CO, cheddar, volské oko, domáca slanina, majonéza" },
+      { name: "Kentucky", price: 10.5, al: [1, 7, 10, 11], desc: "Domáca žemľa, domáca BBQ omáčka, lolo šalát, paradajka, kyslá uhorka, čerstvá červená cibuľa, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca slanina, rukola, majonéza" },
+      { name: "Texas", price: 10.5, al: [1, 7, 11], desc: "Domáca žemľa, chilli omáčka, lolo šalát, tortilla chips, paradajka, kyslá uhorka, čerstvá červená cibuľa, jalapeños, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca slanina, rukola, majonéza", tag: "Pikantný" },
+      { name: "Kansas", price: 10.5, al: [1, 7, 11], desc: "Domáca žemľa, domáca horčicovo-medová omáčka, poľníček, domáca slanina, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca karamelizovaná červená cibuľa, nakladané kukuričky" },
+      { name: "Ohio", price: 10.5, al: [1, 7, 11], desc: "Domáca žemľa, cesnaková omáčka, rukola, 2× domáca slanina, 160 g mleté hovädzie KRAVA&CO, cheddar, brusnicová omáčka, hranolky" },
+      { name: "Jack Daniel´s", price: 10.5, al: [1, 3, 7, 10, 11], desc: "Domáca žemľa, poľníček, 160 g mleté hovädzie KRAVA&CO, cheddar, domáca karamelizovaná červená cibuľka, volské oko, domáca slanina, rukola, originál BBQ omáčka JACK DANIELS" },
+      { name: "Nevada", price: 14.0, al: [1, 3, 7, 10, 11], desc: "Domáca žemľa, domáca BBQ omáčka, lolo šalát, 2× 160 g mleté hovädzie KRAVA&CO, 2× cheddar, 4× domáca slanina, volské oko, majonéza", tag: "Double" },
+      { name: "Vermont", price: 14.0, al: [1, 7, 11], desc: "Domáca žemľa, domáca cesnaková omáčka, lolo šalát, 160 g mleté hovädzie KRAVA&CO, cheddar, 4× domáca slanina, grilovaný hermelín, brusnicová omáčka, majonéza", tag: "Double" }
     ],
     footer: "Omáčky na výber: BBQ, horčicovo-medová, čili, sweet čili, cesnaková, majonéza, brusnicová, kečup, tatárska"
   },
@@ -107,27 +107,27 @@ const MENU = {
     title: "Pizza",
     note: "Pizza 36 cm · možnosť smotanového základu · pizze pol na pol nerobíme · výhradne živočíšny syr",
     items: [
-      { name: "Margharita", price: 9.9, desc: "tomat, oregáno, syr, mozzarella, cesnakové okraje (700 g)" },
-      { name: "Kukuricová", price: 9.9, desc: "tomat, oregáno, šunka, kukurica, syr, cesnakové okraje (740 g)" },
-      { name: "Hawai", price: 9.9, desc: "tomat, oregáno, šunka, ananás, syr, cesnakové okraje (740 g)" },
-      { name: "Funghi", price: 9.9, desc: "tomat, oregáno, šunka, čerstvé šampióny, syr, cesnakové okraje (720 g)" },
-      { name: "Olivová", price: 9.9, desc: "tomat, oregáno, šunka, zelené olivy, syr, cesnakové okraje (730 g)" },
-      { name: "Brokolicová", price: 9.9, desc: "tomat, oregáno, šunka, brokolica, syr, cesnakové okraje (740 g)" },
-      { name: "Gazdovská", price: 10.9, desc: "tomat, oregáno, saláma, klobása, slanina, cibuľa, vajíčko, feferóny, syr, cesnakové okraje (930 g)" },
-      { name: "Sedliacka", price: 10.9, desc: "tomat, oregáno, klobása, feferóny, kuracie mäso, syr, mozzarella, cesnakové okraje (890 g)" },
-      { name: "Hawai II", price: 10.9, desc: "tomat, oregáno, šunka, saláma, ananás, syr, niva, cesnakové okraje (920 g)" },
-      { name: "Talianska", price: 10.9, desc: "tomat, oregáno, saláma, zelené olivy, paradajky, syr, cesnakové okraje (890 g)" },
-      { name: "Mexická", price: 10.9, desc: "tomat, oregáno, klobása, jalapeños, kukurica, fazuľa, cibuľa, syr, cesnakové okraje (900 g)", tag: "Pikantná" },
-      { name: "Quattro formaggi", price: 10.9, desc: "tomat, oregáno, syr, mozzarella, niva, hermelín, cesnakové okraje (820 g)" },
-      { name: "Kuracia", price: 10.9, desc: "tomat, oregáno, šunka, kukurica, kuracie mäso, brokolica, syr, cesnakové okraje (850 g)" },
-      { name: "Labužnícka", price: 10.9, desc: "tomat, oregáno, šunka, 8× slanina, niva, syr, cesnakové okraje (800 g)" },
-      { name: "Pikant", price: 10.9, desc: "tomat, oregáno, pikantná saláma, cibuľa, feferóny, syr, mozzarella, cesnakové okraje (830 g)", tag: "Pikantná" },
-      { name: "R'spécial", price: 11.9, desc: "tomat, oregáno, prosciutto, čerstvé šampióny, cherry paradajky, zelené olivy, mokrá mozzarella, rukola, cesnakové okraje (680 g)" },
-      { name: "Delikates", price: 11.9, desc: "tomat, oregáno, saláma, klobása, slanina, paradajky, zelené olivy, čerstvé šampióny, syr, cesnakové okraje (940 g)" },
-      { name: "Sweetchilli", price: 11.9, desc: "tomat, oregáno, eidam, pikantná saláma, ananás, niva, červená cibuľa, chilli nite, cesnakové okraje (890 g)", tag: "Pikantná" },
-      { name: "Carbonara", price: 11.9, desc: "smotanový základ, oregáno, šunka, 2× vajíčko, 8× slanina, eidam, parmezán, cesnakové okraje (720 g)" },
-      { name: "Kráľovská", price: 11.9, desc: "tomat, oregáno, šunka, klobása, šampióny, zelené olivy, niva, jalapeño papričky, fazuľa, syr, cesnakové okraje (880 g)", tag: "Pikantná" },
-      { name: "Prominent", price: 11.9, desc: "tomat, oregáno, pikantná saláma, eidam, jalapeño, gorgonzola, karamelizovaná cibuľa, rukola, cesnakové okraje (820 g)", tag: "Pikantná" }
+      { name: "Margharita", price: 9.9, al: [1, 7], desc: "tomat, oregáno, syr, mozzarella, cesnakové okraje (700 g)" },
+      { name: "Kukuricová", price: 9.9, al: [1, 7], desc: "tomat, oregáno, šunka, kukurica, syr, cesnakové okraje (740 g)" },
+      { name: "Hawai", price: 9.9, al: [1, 7], desc: "tomat, oregáno, šunka, ananás, syr, cesnakové okraje (740 g)" },
+      { name: "Funghi", price: 9.9, al: [1, 7], desc: "tomat, oregáno, šunka, čerstvé šampióny, syr, cesnakové okraje (720 g)" },
+      { name: "Olivová", price: 9.9, al: [1, 7], desc: "tomat, oregáno, šunka, zelené olivy, syr, cesnakové okraje (730 g)" },
+      { name: "Brokolicová", price: 9.9, al: [1, 7], desc: "tomat, oregáno, šunka, brokolica, syr, cesnakové okraje (740 g)" },
+      { name: "Gazdovská", price: 10.9, al: [1, 3, 7], desc: "tomat, oregáno, saláma, klobása, slanina, cibuľa, vajíčko, feferóny, syr, cesnakové okraje (930 g)" },
+      { name: "Sedliacka", price: 10.9, al: [1, 7], desc: "tomat, oregáno, klobása, feferóny, kuracie mäso, syr, mozzarella, cesnakové okraje (890 g)" },
+      { name: "Hawai II", price: 10.9, al: [1, 7], desc: "tomat, oregáno, šunka, saláma, ananás, syr, niva, cesnakové okraje (920 g)" },
+      { name: "Talianska", price: 10.9, al: [1, 7], desc: "tomat, oregáno, saláma, zelené olivy, paradajky, syr, cesnakové okraje (890 g)" },
+      { name: "Mexická", price: 10.9, al: [1, 7], desc: "tomat, oregáno, klobása, jalapeños, kukurica, fazuľa, cibuľa, syr, cesnakové okraje (900 g)", tag: "Pikantná" },
+      { name: "Quattro formaggi", price: 10.9, al: [1, 7], desc: "tomat, oregáno, syr, mozzarella, niva, hermelín, cesnakové okraje (820 g)" },
+      { name: "Kuracia", price: 10.9, al: [1, 7], desc: "tomat, oregáno, šunka, kukurica, kuracie mäso, brokolica, syr, cesnakové okraje (850 g)" },
+      { name: "Labužnícka", price: 10.9, al: [1, 7], desc: "tomat, oregáno, šunka, 8× slanina, niva, syr, cesnakové okraje (800 g)" },
+      { name: "Pikant", price: 10.9, al: [1, 7], desc: "tomat, oregáno, pikantná saláma, cibuľa, feferóny, syr, mozzarella, cesnakové okraje (830 g)", tag: "Pikantná" },
+      { name: "R'spécial", price: 11.9, al: [1, 7], desc: "tomat, oregáno, prosciutto, čerstvé šampióny, cherry paradajky, zelené olivy, mokrá mozzarella, rukola, cesnakové okraje (680 g)" },
+      { name: "Delikates", price: 11.9, al: [1, 7], desc: "tomat, oregáno, saláma, klobása, slanina, paradajky, zelené olivy, čerstvé šampióny, syr, cesnakové okraje (940 g)" },
+      { name: "Sweetchilli", price: 11.9, al: [1, 7], desc: "tomat, oregáno, eidam, pikantná saláma, ananás, niva, červená cibuľa, chilli nite, cesnakové okraje (890 g)", tag: "Pikantná" },
+      { name: "Carbonara", price: 11.9, al: [1, 3, 7], desc: "smotanový základ, oregáno, šunka, 2× vajíčko, 8× slanina, eidam, parmezán, cesnakové okraje (720 g)" },
+      { name: "Kráľovská", price: 11.9, al: [1, 7], desc: "tomat, oregáno, šunka, klobása, šampióny, zelené olivy, niva, jalapeño papričky, fazuľa, syr, cesnakové okraje (880 g)", tag: "Pikantná" },
+      { name: "Prominent", price: 11.9, al: [1, 7], desc: "tomat, oregáno, pikantná saláma, eidam, jalapeño, gorgonzola, karamelizovaná cibuľa, rukola, cesnakové okraje (820 g)", tag: "Pikantná" }
     ]
   },
 
@@ -146,9 +146,9 @@ const MENU = {
   napoje: {
     title: "Nápoje",
     items: [
-      { name: "Pepsi", price: 2.0, desc: "plechovka 0,33 l" },
-      { name: "Mirinda", price: 2.0, desc: "plechovka 0,33 l" },
-      { name: "7up", price: 2.0, desc: "plechovka 0,33 l" },
+      { name: "Coca-Cola", price: 2.0, desc: "PET 0,5 l" },
+      { name: "Fanta", price: 2.0, desc: "PET 0,5 l" },
+      { name: "Sprite", price: 2.0, desc: "PET 0,5 l" },
       { name: "Pilsner Urquell", price: 3.0, desc: "sklo 0,5 l · alkoholický nápoj", tag: "18+" }
     ]
   },

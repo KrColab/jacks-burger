@@ -58,7 +58,9 @@ service cloud.firestore {
         && request.resource.data.total <= 2050
         && request.resource.data.expiresAt is number
         && request.resource.data.expiresAt >= request.time.toMillis() - 60000
-        && request.resource.data.expiresAt <= request.time.toMillis() + 600000;
+        && request.resource.data.expiresAt <= request.time.toMillis() + 600000
+        && (!exists(/databases/$(database)/documents/settings/ordering)
+            || get(/databases/$(database)/documents/settings/ordering).data.enabled != false);
 
       // Status (a voliteľne očakávaný čas doručenia) môže meniť výhradne admin:
       // 1) z 'pending' na 'accepted' / 'rejected' / 'expired'
@@ -76,6 +78,17 @@ service cloud.firestore {
           && request.resource.data.completedAt == request.time)
       );
 
+      allow delete: if false;
+    }
+
+    // Globálny prepínač online objednávok (Zapnuté/Vypnuté z admin panela)
+    match /settings/ordering {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['enabled', 'message', 'updatedAt'])
+        && request.resource.data.enabled is bool
+        && (!('message' in request.resource.data) || (request.resource.data.message is string && request.resource.data.message.size() <= 240))
+        && request.resource.data.updatedAt == request.time;
       allow delete: if false;
     }
 

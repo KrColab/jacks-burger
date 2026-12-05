@@ -16,6 +16,7 @@ import {
   limit,
   getDocs,
   onSnapshot,
+  setDoc,
   updateDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -28,10 +29,15 @@ const esc = (s) =>
 const { configured, auth, db } = getFirebaseServices();
 
 const ALARM_INTERVAL_MS = 4000;
+const DEFAULT_PAUSED_MESSAGE =
+  "Online objednávky sú momentálne pozastavené. Objednajte prosím telefonicky na 0951 473 213.";
 
 let allOrders = [];
 let unsubOrders = null;
+let unsubSettings = null;
 let reconnectTimer = null;
+let orderingEnabled = true;
+let orderingBusy = false;
 let lastBeepAt = 0;
 const resolvingIds = new Set();
 let initialLoaded = false;
@@ -778,6 +784,10 @@ function subscribeOrders() {
     unsubOrders();
     unsubOrders = null;
   }
+  if (unsubSettings) {
+    unsubSettings();
+    unsubSettings = null;
+  }
   const liveEl = $("#liveIndicator");
   const liveTxt = $("#liveText");
   liveEl.className = "admin-live";
@@ -796,6 +806,10 @@ function subscribeOrders() {
       if (unsubOrders) {
         unsubOrders();
         unsubOrders = null;
+      }
+      if (unsubSettings) {
+        unsubSettings();
+        unsubSettings = null;
       }
       liveEl.className = "admin-live is-err";
       liveTxt.textContent = "Chyba pripojenia – skúšam znova…";
@@ -884,11 +898,72 @@ $("#logoutBtn").addEventListener("click", async () => {
     unsubOrders();
     unsubOrders = null;
   }
+  if (unsubSettings) {
+    unsubSettings();
+    unsubSettings = null;
+  }
   initialLoaded = false;
   knownPendingIds.clear();
   updateSoundBtn();
   if (auth) await signOut(auth);
 });
+
+function updateOrderingToggleUI() {
+  const btn = $("#orderingToggleBtn");
+  const warn = $("#orderingPausedAdminWarn");
+  if (btn) {
+    btn.setAttribute("aria-pressed", String(orderingEnabled));
+    btn.disabled = orderingBusy;
+    btn.classList.toggle("btn--ok", orderingEnabled);
+    btn.classList.toggle("btn--paused", !orderingEnabled);
+    btn.textContent = orderingBusy
+      ? "Ukladám…"
+      : orderingEnabled
+        ? "Online objednávky: Zapnuté"
+        : "Online objednávky: Vypnuté";
+  }
+  if (warn) {
+    warn.hidden = orderingEnabled;
+  }
+}
+
+function subscribeOrderingSettings() {
+  if (!db || unsubSettings) return;
+  unsubSettings = onSnapshot(
+    doc(db, "settings", "ordering"),
+    (snap) => {
+      const data = snap.exists() ? snap.data() : {};
+      orderingEnabled = data?.enabled !== false;
+      updateOrderingToggleUI();
+    },
+    (err) => {
+      console.warn("Načítanie stavu objednávok zlyhalo:", err);
+    }
+  );
+}
+
+async function toggleOrdering() {
+  if (!db || orderingBusy) return;
+  const next = !orderingEnabled;
+  orderingBusy = true;
+  updateOrderingToggleUI();
+  try {
+    await setDoc(doc(db, "settings", "ordering"), {
+      enabled: next,
+      message: DEFAULT_PAUSED_MESSAGE,
+      updatedAt: serverTimestamp()
+    });
+    orderingEnabled = next;
+  } catch (err) {
+    console.error("Zmena stavu online objednávok zlyhala:", err);
+    alert("Nepodarilo sa uložiť prepínač online objednávok. Skontrolujte Firestore pravidlá.");
+  } finally {
+    orderingBusy = false;
+    updateOrderingToggleUI();
+  }
+}
+
+$("#orderingToggleBtn").addEventListener("click", toggleOrdering);
 
 $("#notifBtn").addEventListener("click", async () => {
   unlockAudio();
@@ -975,6 +1050,10 @@ if (configured && auth) {
         unsubOrders();
         unsubOrders = null;
       }
+      if (unsubSettings) {
+        unsubSettings();
+        unsubSettings = null;
+      }
       updateSoundBtn();
       showView(false);
       return;
@@ -995,6 +1074,8 @@ if (configured && auth) {
     showView(true);
     updateNotifBtn();
     updateSoundBtn();
+    updateOrderingToggleUI();
+    subscribeOrderingSettings();
     subscribeOrders();
   });
 }

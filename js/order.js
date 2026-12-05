@@ -9,6 +9,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {
   collection,
+  doc,
   addDoc,
   query,
   where,
@@ -47,6 +48,9 @@ const esc = (s) =>
 
 const { configured, auth, db } = getFirebaseServices();
 
+const DEFAULT_PAUSED_MESSAGE =
+  "Online objednávky sú momentálne pozastavené. Objednajte prosím telefonicky na 0951 473 213.";
+
 let cart = normalizeCart(loadJSON(CART_KEY, []));
 let openAddonCartIdx = null;
 let pendingAssignAddon = null;
@@ -56,6 +60,9 @@ let myOrders = [];
 let unsubOrders = null;
 let resubscribeTimer = null;
 let toastTimer = null;
+let orderingEnabled = true;
+let orderingPausedMsg = DEFAULT_PAUSED_MESSAGE;
+let isSubmittingOrder = false;
 
 function loadJSON(key, fallback) {
   try {
@@ -540,17 +547,45 @@ function renderCart() {
   updateModalWarnings();
 }
 
+function applyOrderingState() {
+  const banner = $("#orderingPausedBanner");
+  const textEl = $("#orderingPausedText");
+  if (banner && textEl) {
+    if (orderingEnabled) {
+      banner.hidden = true;
+    } else {
+      textEl.innerHTML = `<strong>Online objednávky pozastavené</strong>${esc(orderingPausedMsg || DEFAULT_PAUSED_MESSAGE)}`;
+      banner.hidden = false;
+    }
+  }
+  updateModalWarnings();
+}
+
 function updateModalWarnings() {
   const testWarn = $("#cartTestWarn");
   if (testWarn) {
     testWarn.hidden = typeof ORDER_TEST_MODE !== "undefined" && !ORDER_TEST_MODE;
+  }
+  const pausedWarn = $("#cartPausedWarn");
+  if (pausedWarn) {
+    pausedWarn.textContent = orderingPausedMsg || DEFAULT_PAUSED_MESSAGE;
+    pausedWarn.hidden = orderingEnabled;
   }
   const statusEl = $("#status");
   const isClosed = statusEl && statusEl.classList.contains("closed");
   $("#cartClosedWarn").hidden = !isClosed;
   $("#cartConfigWarn").hidden = configured;
   const submitBtn = $("#orderSubmitBtn");
-  if (submitBtn) submitBtn.disabled = !configured;
+  if (submitBtn) {
+    submitBtn.disabled = !configured || !orderingEnabled || isSubmittingOrder;
+    if (isSubmittingOrder) {
+      submitBtn.textContent = "Odosielam…";
+    } else if (!orderingEnabled) {
+      submitBtn.textContent = "Online objednávky sú pozastavené";
+    } else {
+      submitBtn.textContent = "Odoslať objednávku";
+    }
+  }
 }
 
 function showToast(text, actionLabel = "Otvoriť košík", onAction = null) {
@@ -779,6 +814,11 @@ async function submitOrder(e) {
     errEl.hidden = false;
     return;
   }
+  if (!orderingEnabled) {
+    errEl.textContent = orderingPausedMsg || DEFAULT_PAUSED_MESSAGE;
+    errEl.hidden = false;
+    return;
+  }
   if (!cart.length) {
     errEl.textContent = "Košík je prázdny.";
     errEl.hidden = false;
@@ -866,6 +906,7 @@ async function submitOrder(e) {
       : [`${street} ${houseNo}`, floor ? `posch. ${floor}` : "", city].filter(Boolean).join(", ");
 
   const submitBtn = $("#orderSubmitBtn");
+  isSubmittingOrder = true;
   submitBtn.disabled = true;
   submitBtn.textContent = "Odosielam…";
 
@@ -956,8 +997,8 @@ async function submitOrder(e) {
     errEl.textContent = "Objednávku sa nepodarilo odoslať. Skúste znova alebo zavolajte na 0951 473 213.";
     errEl.hidden = false;
   } finally {
-    submitBtn.disabled = false;
-    submitBtn.textContent = "Odoslať objednávku";
+    isSubmittingOrder = false;
+    updateModalWarnings();
   }
 }
 
@@ -1075,6 +1116,19 @@ function bindEvents() {
     openModal("ordersModal");
   });
 
+  const gdprLink = $("#cartGdprLink");
+  if (gdprLink) {
+    gdprLink.addEventListener("click", (e) => {
+      e.preventDefault();
+      closeModal("cartModal");
+      const gdprBox = $("#gdpr");
+      if (gdprBox) {
+        gdprBox.open = true;
+        gdprBox.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    });
+  }
+
   document.addEventListener("click", (e) => {
     const target = e.target.closest("[data-close-modal]");
     if (target) closeModal(target.dataset.closeModal);
@@ -1138,7 +1192,23 @@ function bindEvents() {
 
 /* ---------- Štart ---------- */
 bindEvents();
+applyOrderingState();
 renderCart();
+
+if (configured && db) {
+  onSnapshot(
+    doc(db, "settings", "ordering"),
+    (snap) => {
+      const data = snap.exists() ? snap.data() : {};
+      orderingEnabled = data?.enabled !== false;
+      orderingPausedMsg = data?.message || DEFAULT_PAUSED_MESSAGE;
+      applyOrderingState();
+    },
+    (err) => {
+      console.warn("Načítanie stavu online objednávok zlyhalo:", err);
+    }
+  );
+}
 
 if (configured && auth) {
   onAuthStateChanged(auth, (user) => {
