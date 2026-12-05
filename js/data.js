@@ -172,7 +172,8 @@ const MENU = {
         addon: true,
         items: [
           { name: "Hovädzie mäso", price: 3.5, desc: "160 g", for: ["burger"] },
-          { name: "Kuracie mäso", price: 1.5, desc: "80 g", for: ["burger", "pizza"] },
+          { name: "Kuracie mäso", price: 3.0, desc: "150 g", for: ["burger"] },
+          { name: "Kuracie mäso", price: 1.5, desc: "80 g", for: ["pizza"] },
           { name: "Slanina", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
           { name: "Šunka", price: 1.0, desc: "50 g", for: ["pizza"] },
           { name: "Saláma", price: 1.0, desc: "50 g", for: ["pizza"] },
