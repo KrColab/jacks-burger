@@ -24,7 +24,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css?v=14">
-  <link rel="stylesheet" href="css/order.css?v=14">
+  <link rel="stylesheet" href="css/order.css?v=15">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -419,17 +419,18 @@
       <details class="legal" id="gdpr">
         <summary>Ochrana osobných údajov (GDPR) a obchodné informácie pre online objednávky</summary>
         <div class="legal__body">
-          <h3>Ochrana osobných údajov (GDPR)</h3>
-          <p><strong>Prevádzkovateľ:</strong> Jack´s Burger Delivery s.r.o., sídlo Čičava 105, 093 01 Vranov nad Topľou, IČO: 53048652, DIČ: 2121237932, IČ DPH: SK2121237932, kontakt: <a href="tel:+421951473213">+421 951 473 213</a>, <a href="mailto:jacksburgerdelivery@gmail.com">jacksburgerdelivery@gmail.com</a>.</p>
-          <p><strong>Aké údaje spracúvame a prečo:</strong> Pri online objednávke spracúvame vaše meno, priezvisko, telefónne číslo, adresu doručenia (obec, ulica, číslo domu, voliteľne poschodie), voliteľne e-mail a poznámku k objednávke, výlučne za účelom prijatia, prípravy, doručenia objednávky a prípadnej komunikácie ohľadom doručenia alebo reklamácie (čl. 6 ods. 1 písm. b) Nariadenia GDPR – plnenie zmluvy; a písm. c) – plnenie zákonných účtovných a daňových povinností).</p>
-          <p><strong>Príjemcovia a uloženie údajov:</strong> Objednávky sa technicky ukladajú prostredníctvom služby Google Firebase / Cloud Firestore (Google Ireland Limited / Google LLC) zabezpečenej prístupovými pravidlami a anonymnou autentifikáciou. Osobné údaje nepredávame tretím stranám ani ich nepoužívame na marketing. Údaje uchovávame len po dobu potrebnú na vybavenie objednávky, reklamácií a po dobu vyžadovanú účtovnými predpismi.</p>
-          <p><strong>Vaše práva:</strong> Máte právo požadovať prístup k svojim osobným údajom, ich opravu, vymazanie alebo obmedzenie spracúvania na kontaktoch uvedených vyššie, ako aj právo podať sťažnosť na Úrad na ochranu osobných údajov SR (dataprotection.gov.sk).</p>
-          <p><strong>Cookies a lokálne úložisko:</strong> Stránka nepoužíva reklamné ani sledovacie cookies. V prehliadači (<code>localStorage</code>) ukladáme iba obsah vášho košíka a posledné zadané doručovacie údaje pre vaše pohodlie pri ďalšej objednávke.</p>
+          <h3 id="gdpr-info">Ochrana osobných údajov (GDPR)</h3>
+          <p><strong>Prevádzkovateľ:</strong> Jack´s Burger Delivery s.r.o., sídlo: Čičava 105, 093 01 Vranov nad Topľou, IČO: 53048652, DIČ: 2121237932, IČ DPH: SK2121237932, zapísaná v Obchodnom registri Okresného súdu Prešov, oddiel: Sro, vložka č. 40167/P, kontakt: <a href="tel:+421951473213">+421 951 473 213</a>, <a href="mailto:jacksburgerdelivery@gmail.com">jacksburgerdelivery@gmail.com</a>.</p>
+          <p><strong>Aké údaje spracúvame a prečo:</strong> Pri online objednávke spracúvame vaše meno, priezvisko, telefónne číslo, adresu doručenia (obec, ulica, číslo domu, voliteľne poschodie), voliteľne e-mail a poznámku k objednávke, výlučne za účelom prijatia, prípravy, doručenia objednávky a prípadnej komunikácie ohľadom doručenia alebo reklamácie (čl. 6 ods. 1 písm. b) GDPR – plnenie zmluvy; a písm. c) – plnenie zákonných účtovných a daňových povinností). Poskytnutie týchto údajov je zmluvnou požiadavkou; bez ich poskytnutia nie je možné objednávku prijať a doručiť.</p>
+          <p><strong>Príjemcovia, prenos a doba uchovávania:</strong> Objednávky sa technicky ukladajú prostredníctvom služby Google Firebase / Cloud Firestore (Google Ireland Limited / Google LLC) zabezpečenej prístupovými pravidlami a anonymnou autentifikáciou. V prípade prenosu technických údajov do USA spoločnosť Google LLC zabezpečuje ochranu v rámci schváleného rámca EU-US Data Privacy Framework. Účtovné doklady môžu byť sprístupnené externej účtovnej spoločnosti. Osobné údaje nepredávame tretím stranám ani ich nepoužívame na marketing. Údaje uchovávame po dobu vybavenia objednávky a reklamačnej lehoty a účtovné doklady po dobu 10 rokov v zmysle zákona o účtovníctve.</p>
+          <p><strong>Vaše práva:</strong> Na vyššie uvedených kontaktoch máte právo požadovať prístup k svojim osobným údajom, ich opravu, vymazanie, obmedzenie spracúvania, právo na prenosnosť údajov, ako aj právo namietať proti spracúvaniu. Zároveň máte právo podať sťažnosť dozornému orgánu, ktorým je Úrad na ochranu osobných údajov SR (Hraničná 12, 820 07 Bratislava 27, dataprotection.gov.sk).</p>
+          <p><strong>Cookies a lokálne úložisko:</strong> Stránka nepoužíva reklamné, analytické ani sledovacie cookies. V úložisku vášho prehliadača (<code>localStorage</code>) ukladáme iba obsah vášho košíka a posledné zadané doručovacie údaje na zabezpečenie funkčnosti košíka a vášho pohodlia pri ďalšej objednávke.</p>
 
-          <h3>Obchodné a reklamačné informácie</h3>
-          <p><strong>Uzatvorenie objednávky a storno:</strong> Odoslaním objednávky v košíku podávate záväznú objednávku s povinnosťou platby pri prevzatí (v hotovosti alebo platobnou kartou u kuriéra). Zmluva je uzavretá okamihom potvrdenia objednávky prevádzkou (zvyčajne do 5 minút). Objednávku je možné telefonicky zrušiť do 10 minút na čísle <a href="tel:+421951473213">+421 951 473 213</a>.</p>
-          <p><strong>Odstúpenie od zmluvy a reklamácie:</strong> Podľa § 19 ods. 1 písm. d) zákona č. 108/2024 Z. z. o ochrane spotrebiteľa nie je možné odstúpiť od zmluvy bez udania dôvodu pri dodaní tovaru podliehajúceho rýchlemu zníženiu kvality alebo skaze (čerstvo pripravené jedlá). Prípadnú reklamáciu kvality alebo nesprávnej objednávky hláste ihneď po prevzatí na <a href="tel:+421951473213">+421 951 473 213</a> alebo e-mailom na <a href="mailto:jacksburgerdelivery@gmail.com">jacksburgerdelivery@gmail.com</a>.</p>
-          <p><strong>Orgán dozoru:</strong> Slovenská obchodná inšpekcia (SOI), Inšpektorát SOI pre Prešovský kraj, Obrancov mieru 6, 080 01 Prešov 1 (www.soi.sk).</p>
+          <h3 id="obchodne-info">Obchodné a reklamačné informácie</h3>
+          <p><strong>Uzatvorenie objednávky a storno:</strong> Pred odoslaním objednávky máte v košíku možnosť skontrolovať a upraviť zadané položky a doručovacie údaje. Kliknutím na tlačidlo „Objednávka s povinnosťou platby“ podávate záväznú objednávku s povinnosťou platby pri prevzatí (v hotovosti alebo platobnou kartou u kuriéra). Cena dopravy a obalov je vždy zobrazená v košíku pred odoslaním objednávky. Zmluva je uzavretá okamihom potvrdenia objednávky prevádzkou (zvyčajne do 5 minút). Objednávku je možné telefonicky zrušiť do 10 minút od jej odoslania na čísle <a href="tel:+421951473213">+421 951 473 213</a>. Objednávka je elektronicky archivovaná u prevádzkovateľa.</p>
+          <p><strong>Odstúpenie od zmluvy a reklamácie:</strong> Podľa § 19 ods. 1 písm. d) zákona č. 108/2024 Z. z. o ochrane spotrebiteľa nie je možné odstúpiť od zmluvy bez udania dôvodu pri dodaní tovaru podliehajúceho rýchlemu zníženiu kvality alebo skaze (čerstvo pripravené jedlá a nápoje). Prípadnú reklamáciu kvality, teploty alebo neúplnosti objednávky hláste bezodkladne pri prevzatí kuriérovi alebo ihneď po prevzatí na <a href="tel:+421951473213">+421 951 473 213</a> či e-mailom na <a href="mailto:jacksburgerdelivery@gmail.com">jacksburgerdelivery@gmail.com</a>.</p>
+          <p><strong>Alternatívne riešenie sporov:</strong> Ak nie ste spokojní so spôsobom vybavenia vašej reklamácie alebo sa domnievate, že sme porušili vaše práva, máte právo obrátiť sa na nás so žiadosťou o nápravu. Ak na ňu odpovieme zamietavo alebo do 30 dní neodpovieme, máte právo podať návrh na začatie alternatívneho riešenia sporu subjektu ARS (napr. Slovenská obchodná inšpekcia, www.soi.sk, alebo prostredníctvom platformy RSO na ec.europa.eu/consumers/odr).</p>
+          <p><strong>Orgány dozoru:</strong> Regionálny úrad verejného zdravotníctva so sídlom vo Vranove nad Topľou (Dr. C. Daxnera 91/4, 093 01 Vranov nad Topľou) a Regionálna veterinárna a potravinová správa Vranov nad Topľou (Kalininova 1141, 093 01 Vranov nad Topľou).</p>
         </div>
       </details>
     </div>
@@ -549,8 +550,11 @@
             <textarea id="orderNote" name="note" rows="2" maxlength="400" placeholder="Napr. smotanový základ pizze, bez cibule…"></textarea>
           </div>
           <div class="owarn" id="orderFormError" hidden role="alert"></div>
-          <p class="oform__legal">Odoslaním objednávky potvrdzujete objednávku s povinnosťou platby a beriete na vedomie spracúvanie osobných údajov na jej vybavenie (<a href="#gdpr" id="cartGdprLink">GDPR a obchodné informácie</a>).</p>
-          <button type="submit" class="btn btn--primary oform__submit" id="orderSubmitBtn">Odoslať objednávku</button>
+          <label class="oform__consent" for="orderConsent">
+            <input id="orderConsent" name="consent" type="checkbox" required>
+            <span>Odoslaním objednávky potvrdzujem, že som sa oboznámil s <a href="#obchodne-info" data-open-legal="obchodne-info">Obchodnými a reklamačnými informáciami</a> a <a href="#gdpr-info" data-open-legal="gdpr-info">Ochranou osobných údajov</a>.</span>
+          </label>
+          <button type="submit" class="btn btn--primary oform__submit" id="orderSubmitBtn">Objednávka s povinnosťou platby</button>
         </form>
       </div>
     </div>
@@ -575,7 +579,7 @@
 
   <script src="js/data.js?v=14"></script>
   <script src="js/app.js?v=14"></script>
-  <script type="module" src="js/order.js?v=14"></script>
+  <script type="module" src="js/order.js?v=15"></script>
 </body>
 
 </html>

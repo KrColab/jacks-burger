@@ -583,7 +583,7 @@ function updateModalWarnings() {
     } else if (!orderingEnabled) {
       submitBtn.textContent = "Online objednávky sú pozastavené";
     } else {
-      submitBtn.textContent = "Odoslať objednávku";
+      submitBtn.textContent = "Objednávka s povinnosťou platby";
     }
   }
 }
@@ -899,6 +899,13 @@ async function submitOrder(e) {
     }
   }
 
+  if (!form.consent || !form.consent.checked) {
+    errEl.textContent = "Potvrďte prosím oboznámenie s obchodnými a reklamačnými informáciami a ochranou osobných údajov.";
+    errEl.hidden = false;
+    if (form.consent) form.consent.focus();
+    return;
+  }
+
   const name = `${firstName} ${lastName}`;
   const address =
     deliveryType === "pickup"
@@ -989,6 +996,7 @@ async function submitOrder(e) {
     pendingAssignAddon = null;
     saveJSON(CART_KEY, cart);
     form.note.value = "";
+    if (form.consent) form.consent.checked = false;
     renderCart();
     closeModal("cartModal");
     openModal("ordersModal");
@@ -1116,18 +1124,20 @@ function bindEvents() {
     openModal("ordersModal");
   });
 
-  const gdprLink = $("#cartGdprLink");
-  if (gdprLink) {
-    gdprLink.addEventListener("click", (e) => {
-      e.preventDefault();
-      closeModal("cartModal");
-      const gdprBox = $("#gdpr");
-      if (gdprBox) {
-        gdprBox.open = true;
-        gdprBox.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    });
-  }
+  $("#orderForm").addEventListener("click", (e) => {
+    const legalLink = e.target.closest("[data-open-legal]");
+    if (!legalLink) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const targetId = legalLink.dataset.openLegal;
+    closeModal("cartModal");
+    const gdprBox = $("#gdpr");
+    if (gdprBox) gdprBox.open = true;
+    const anchor = targetId ? $(`#${targetId}`) : gdprBox;
+    if (anchor) {
+      anchor.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
 
   document.addEventListener("click", (e) => {
     const target = e.target.closest("[data-close-modal]");
