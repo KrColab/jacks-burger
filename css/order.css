@@ -676,6 +676,7 @@
 .my-order--pending { border-color: rgba(249, 115, 22, .5); box-shadow: var(--glow); }
 .my-order--accepted { border-color: rgba(34, 197, 94, .45); }
 .my-order--completed { border-color: var(--border-strong); }
+.my-order--cancelled,
 .my-order--rejected,
 .my-order--expired { border-color: rgba(239, 68, 68, .35); }
 
@@ -702,6 +703,7 @@
 .ostatus--pending  { background: rgba(249, 115, 22, .18); color: #FDBA74; }
 .ostatus--accepted { background: #14532D; color: #86EFAC; }
 .ostatus--completed { background: rgba(34, 197, 94, .14); color: #86EFAC; border: 1px solid rgba(34, 197, 94, .35); }
+.ostatus--cancelled,
 .ostatus--rejected { background: #7F1D1D; color: #FCA5A5; }
 .ostatus--expired  { background: var(--elevated); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, .35); }
 

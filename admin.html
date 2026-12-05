@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=18">
+  <link rel="stylesheet" href="css/admin.css?v=19">
 </head>
 
 <body class="admin-body">
@@ -60,7 +60,7 @@
         <div class="admin-top__brand">
           <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
           <div>
-            <h1 class="admin-top__title">Správa objednávok</h1>
+            <h1 class="admin-top__title">Správa objednávok <span class="role-badge" id="roleBadge" hidden></span></h1>
             <div class="admin-live" id="liveIndicator">
               <span class="dot"></span>
               <span id="liveText">Pripájam sa…</span>
@@ -109,10 +109,11 @@
       <!-- História vybavených objednávok -->
       <section class="admin-sec" id="historySection">
         <div class="admin-sec__head admin-sec__head--wrap">
-          <h2 class="title title--sm">História objednávok</h2>
+          <h2 class="title title--sm" id="historyTitle">História objednávok</h2>
           <div class="filter-pills" id="historyFilters" role="tablist" aria-label="Filter histórie">
             <button type="button" class="filter-pill" data-filter="all" aria-selected="true">Všetky</button>
             <button type="button" class="filter-pill" data-filter="completed" aria-selected="false">Dokončené</button>
+            <button type="button" class="filter-pill" data-filter="cancelled" aria-selected="false">Zrušené</button>
             <button type="button" class="filter-pill" data-filter="rejected" aria-selected="false">Zamietnuté</button>
             <button type="button" class="filter-pill" data-filter="expired" aria-selected="false">Vypršané</button>
           </div>
@@ -122,8 +123,8 @@
     </main>
   </div>
 
-  <script src="js/data.js?v=18"></script>
-  <script type="module" src="js/admin.js?v=18"></script>
+  <script src="js/data.js?v=19"></script>
+  <script type="module" src="js/admin.js?v=19"></script>
 </body>
 
 </html>

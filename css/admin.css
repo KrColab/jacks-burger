@@ -134,7 +134,23 @@
   text-transform: uppercase;
   letter-spacing: .02em;
   color: var(--text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
+.role-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgba(234, 179, 8, .14);
+  border: 1px solid rgba(234, 179, 8, .42);
+  font: 700 11px/14px var(--font);
+  letter-spacing: .04em;
+  color: var(--gold-soft);
+}
+.role-badge[hidden] { display: none; }
 .admin-live {
   display: inline-flex;
   align-items: center;
@@ -687,6 +703,7 @@
   gap: 10px;
 }
 .horder--completed { border-left: 3px solid rgba(34, 197, 94, .65); }
+.horder--cancelled,
 .horder--rejected,
 .horder--expired { border-left: 3px solid rgba(239, 68, 68, .55); }
 
@@ -805,6 +822,27 @@
   font-size: 12.5px;
   line-height: 18px;
 }
+.horder__foot {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 4px;
+}
+.horder__del {
+  background: none;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-sm);
+  padding: 5px 10px;
+  color: var(--muted);
+  font: 600 11.5px/14px var(--font);
+  cursor: pointer;
+  transition: .15s;
+}
+.horder__del:hover:not(:disabled) {
+  border-color: rgba(239, 68, 68, .65);
+  color: #FCA5A5;
+  background: rgba(239, 68, 68, .1);
+}
+.horder__del:disabled { opacity: .55; cursor: wait; }
 
 .hbadge {
   display: inline-flex;
@@ -816,6 +854,7 @@
 }
 .hbadge--completed,
 .hbadge--accepted { background: #14532D; color: #86EFAC; }
+.hbadge--cancelled,
 .hbadge--rejected { background: #7F1D1D; color: #FCA5A5; }
 .hbadge--expired  { background: var(--elevated); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, .35); }
 

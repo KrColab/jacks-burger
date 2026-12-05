@@ -30,6 +30,10 @@ export const FIREBASE_CONFIG = {
 // a s e-mailom v súbore `firestore.rules`.
 export const ADMIN_EMAIL = "jacksburgerdelivery@gmail.com";
 
+// Kuchynský účet (obsluha) – vidí iba dnešné objednávky a nemôže meniť režim ani mazať históriu.
+// E-mail sa musí zhodovať s účtom vo Firebase Auth a s pravidlom `isStaff()` v `firestore.rules`.
+export const STAFF_EMAILS = ["kuchyna@jacksburger.sk"];
+
 // Čas na potvrdenie objednávky prevádzkou (5 minút = 300 000 ms)
 export const ORDER_TIMEOUT_MS = 300000;
 

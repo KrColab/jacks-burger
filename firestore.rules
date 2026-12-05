@@ -11,10 +11,22 @@ service cloud.firestore {
         && request.auth.token.email == 'jacksburgerdelivery@gmail.com';
     }
 
+    function isStaff() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email in ['kuchyna@jacksburger.sk'];
+    }
+
+    function isOperator() {
+      return isAdmin() || isStaff();
+    }
+
     match /orders/{orderId} {
-      // Čítať smie len zákazník vlastnú objednávku alebo prihlásený admin
+      // Čítať smie zákazník vlastnú objednávku, prihlásený majiteľ (admin) alebo kuchyňa (len dnešné)
       allow read: if request.auth != null && (
-        resource.data.customerUid == request.auth.uid || isAdmin()
+        resource.data.customerUid == request.auth.uid
+        || isAdmin()
+        || (isStaff() && resource.data.expiresAt >= request.time.toMillis() - 93600000)
       );
 
       // Vytvoriť smie každý prihlásený (aj anonymný) používateľ so svojím customerUid
@@ -62,10 +74,10 @@ service cloud.firestore {
         && (!exists(/databases/$(database)/documents/settings/ordering)
             || get(/databases/$(database)/documents/settings/ordering).data.enabled != false);
 
-      // Status (a voliteľne očakávaný čas doručenia) môže meniť výhradne admin:
+      // Status smie meniť majiteľ aj kuchyňa (isOperator):
       // 1) z 'pending' na 'accepted' / 'rejected' / 'expired'
-      // 2) z 'accepted' na 'completed' po dokončení objednávky
-      allow update: if isAdmin() && (
+      // 2) z 'accepted' na 'completed' po dokončení alebo 'cancelled' po zrušení
+      allow update: if isOperator() && (
         (resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt', 'estimatedMinutes', 'estimatedAt'])
           && request.resource.data.status in ['accepted', 'rejected', 'expired']
@@ -76,9 +88,15 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'completedAt'])
           && request.resource.data.status == 'completed'
           && request.resource.data.completedAt == request.time)
+        ||
+        (resource.data.status == 'accepted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'cancelledAt'])
+          && request.resource.data.status == 'cancelled'
+          && request.resource.data.cancelledAt == request.time)
       );
 
-      allow delete: if false;
+      // Natrvalo odstrániť z histórie smie iba majiteľ (admin)
+      allow delete: if isAdmin();
     }
 
     // Globálny prepínač online objednávok (Auto / Zapnuté / Vypnuté z admin panela)

@@ -706,6 +706,7 @@ function renderMyOrders() {
     pending: "Čaká na potvrdenie",
     accepted: "Potvrdená",
     completed: "Dokončená",
+    cancelled: "Zrušená",
     rejected: "Zamietnutá",
     expired: "Čas vypršal"
   };

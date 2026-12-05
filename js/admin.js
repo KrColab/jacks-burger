@@ -2,7 +2,7 @@
    Admin Dashboard – živý príjem objednávok (Firebase Auth + Firestore)
    ===================================================================== */
 
-import { getFirebaseServices, ADMIN_EMAIL } from "./firebase-config.js";
+import { getFirebaseServices, ADMIN_EMAIL, STAFF_EMAILS } from "./firebase-config.js";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -12,12 +12,14 @@ import {
   collection,
   doc,
   query,
+  where,
   orderBy,
   limit,
   getDocs,
   onSnapshot,
   setDoc,
   updateDoc,
+  deleteDoc,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -38,6 +40,7 @@ let unsubSettings = null;
 let reconnectTimer = null;
 let orderingMode = "auto";
 let orderingBusy = false;
+let userRole = null; // "admin" | "staff" | null
 let lastBeepAt = 0;
 const resolvingIds = new Set();
 let initialLoaded = false;
@@ -461,9 +464,52 @@ async function completeOrder(id, triggerBtn) {
     console.error("Chyba dokončenia objednávky:", err);
     if (triggerBtn) {
       triggerBtn.disabled = false;
-      triggerBtn.textContent = origText || "Dokončiť objednávku";
+      triggerBtn.textContent = origText || "Dokončiť";
     }
     alert("Nepodarilo sa označiť objednávku ako dokončenú. Skontrolujte Firestore pravidlá.");
+  }
+}
+
+async function cancelOrder(id, triggerBtn) {
+  if (!db) return;
+  if (!confirm("Zrušiť túto prijatú objednávku (napr. na žiadosť zákazníka)? Presunie sa do Zrušených.")) return;
+  const origText = triggerBtn ? triggerBtn.textContent : "";
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "Ruším…";
+  }
+  try {
+    await updateDoc(doc(db, "orders", id), {
+      status: "cancelled",
+      cancelledAt: serverTimestamp()
+    });
+  } catch (err) {
+    console.error("Chyba zrušenia objednávky:", err);
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origText || "Zrušiť";
+    }
+    alert("Nepodarilo sa zrušiť objednávku. Skontrolujte Firestore pravidlá.");
+  }
+}
+
+async function deleteOrder(id, triggerBtn) {
+  if (!db || userRole !== "admin") return;
+  if (!confirm("Natrvalo odstrániť túto objednávku z databázy? Akcia sa nedá vrátiť.")) return;
+  const origText = triggerBtn ? triggerBtn.textContent : "";
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "Odstraňujem…";
+  }
+  try {
+    await deleteDoc(doc(db, "orders", id));
+  } catch (err) {
+    console.error("Chyba odstránenia objednávky:", err);
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origText || "Odstrániť z histórie";
+    }
+    alert("Nepodarilo sa odstrániť objednávku. Skontrolujte Firestore pravidlá.");
   }
 }
 
@@ -644,7 +690,10 @@ function renderOrders() {
 
               ${orderBodyHTML(o)}
 
-              <button type="button" class="abtn abtn--complete" data-complete-id="${esc(o.id)}">Dokončiť objednávku</button>
+              <div class="aorder__btns">
+                <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
+                <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
+              </div>
             </article>`;
         })
         .join("");
@@ -654,18 +703,28 @@ function renderOrders() {
   const historyEl = $("#historyList");
   const statusLabels = {
     completed: "Dokončená",
+    cancelled: "Zrušená",
     rejected: "Zamietnutá",
     expired: "Vypršaná"
   };
   if (!history.length) {
-    historyEl.innerHTML = `<div class="empty-box"><strong>História je zatiaľ prázdna</strong>Dokončené, zamietnuté a vypršané objednávky sa zobrazia tu.</div>`;
+    historyEl.innerHTML = `<div class="empty-box"><strong>${
+      userRole === "staff" ? "Dnes zatiaľ žiadne vybavené objednávky" : "História je zatiaľ prázdna"
+    }</strong>Dokončené, zrušené, zamietnuté a vypršané objednávky sa zobrazia tu.</div>`;
   } else {
     historyEl.innerHTML = history
       .map((o) => {
         const st = o.status || "expired";
         const addrText = fmtAddress(o);
         const completedAtMs = o.completedAt?.toMillis?.();
-        const timeInfo = `${fmtDateTime(o)}${completedAtMs ? ` · dokončené ${fmtClock(completedAtMs)}` : ""}`;
+        const cancelledAtMs = o.cancelledAt?.toMillis?.();
+        const timeInfo = `${fmtDateTime(o)}${
+          completedAtMs
+            ? ` · dokončené ${fmtClock(completedAtMs)}`
+            : cancelledAtMs
+              ? ` · zrušené ${fmtClock(cancelledAtMs)}`
+              : ""
+        }`;
         const itemsHtml = (o.items || [])
           .map((it) => {
             const sauceHtml = it.sauce
@@ -695,6 +754,11 @@ function renderOrders() {
             ? `<span class="horder__price-sub">vrátane donášky ${eur(o.deliveryFee)}</span>`
             : "";
 
+        const deleteBtnHtml =
+          userRole === "admin"
+            ? `<div class="horder__foot"><button type="button" class="horder__del" data-delete-id="${esc(o.id)}">Odstrániť z histórie</button></div>`
+            : "";
+
         return `
           <article class="horder horder--${esc(st)}">
             <div class="horder__head">
@@ -714,6 +778,7 @@ function renderOrders() {
             <div class="horder__meta">${metaParts.join("")}</div>
             <ul class="horder__items-list">${itemsHtml}</ul>
             ${o.note ? `<div class="horder__note">Poznámka: ${esc(o.note)}</div>` : ""}
+            ${deleteBtnHtml}
           </article>`;
       })
       .join("");
@@ -732,19 +797,24 @@ function sortIncomingOrders(docs) {
 }
 
 function applyOrdersSnapshot(incoming) {
+  const visible =
+    userRole === "staff"
+      ? incoming.filter((o) => o.status === "pending" || o.status === "accepted" || isOrderFromToday(o))
+      : incoming;
+
   for (const id of resolvingIds) {
-    const found = incoming.find((o) => o.id === id);
+    const found = visible.find((o) => o.id === id);
     if (!found || found.status !== "pending") resolvingIds.delete(id);
   }
 
-  const currentPending = incoming.filter((o) => o.status === "pending");
+  const currentPending = visible.filter((o) => o.status === "pending");
   const newPending = initialLoaded
     ? currentPending.filter((o) => !knownPendingIds.has(o.id))
     : [];
 
   knownPendingIds = new Set(currentPending.map((o) => o.id));
   initialLoaded = true;
-  allOrders = incoming;
+  allOrders = visible;
 
   checkExpirations();
   renderOrders();
@@ -763,11 +833,22 @@ function applyOrdersSnapshot(incoming) {
   }
 }
 
+function ordersQuery() {
+  if (userRole === "staff") {
+    return query(
+      collection(db, "orders"),
+      where("expiresAt", ">=", bratislavaStartOfTodayMs()),
+      orderBy("expiresAt", "desc"),
+      limit(150)
+    );
+  }
+  return query(collection(db, "orders"), orderBy("expiresAt", "desc"), limit(150));
+}
+
 async function syncOrdersOnce() {
   if (!db || $("#adminView").hidden) return;
   try {
-    const q = query(collection(db, "orders"), orderBy("expiresAt", "desc"), limit(150));
-    const snap = await getDocs(q);
+    const snap = await getDocs(ordersQuery());
     applyOrdersSnapshot(sortIncomingOrders(snap.docs));
   } catch (err) {
     console.warn("Synchronizácia objednávok zlyhala:", err);
@@ -793,9 +874,8 @@ function subscribeOrders() {
   liveEl.className = "admin-live";
   liveTxt.textContent = "Pripájam sa…";
 
-  const q = query(collection(db, "orders"), orderBy("expiresAt", "desc"), limit(150));
   unsubOrders = onSnapshot(
-    q,
+    ordersQuery(),
     (snap) => {
       liveEl.className = "admin-live is-live";
       liveTxt.textContent = "Online · živé sledovanie";
@@ -905,9 +985,58 @@ $("#logoutBtn").addEventListener("click", async () => {
   }
   initialLoaded = false;
   knownPendingIds.clear();
+  userRole = null;
+  applyRoleUI();
   updateSoundBtn();
   if (auth) await signOut(auth);
 });
+
+function resolveRole(email) {
+  const e = String(email || "").trim().toLowerCase();
+  if (!e) return null;
+  if (e === ADMIN_EMAIL.toLowerCase()) return "admin";
+  if (Array.isArray(STAFF_EMAILS) && STAFF_EMAILS.some((s) => String(s).trim().toLowerCase() === e)) {
+    return "staff";
+  }
+  return null;
+}
+
+function bratislavaStartOfTodayMs(nowDate = new Date()) {
+  const ymd = bratislavaTodayYMD(nowDate);
+  const [y, m, d] = ymd.split("-").map(Number);
+  // Prejdi možné UTC posuny (CET UTC+1 / CEST UTC+2) a nájdi presnú polnoc v Bratislave
+  for (let offsetH = 1; offsetH <= 2; offsetH++) {
+    const utcMs = Date.UTC(y, m - 1, d, 0, 0, 0) - offsetH * 3600000;
+    const probe = new Date(utcMs);
+    const { min } = bratislavaNow(probe);
+    if (bratislavaTodayYMD(probe) === ymd && min === 0) return utcMs;
+  }
+  return Date.UTC(y, m - 1, d) - 3600000;
+}
+
+function isOrderFromToday(order, nowDate = new Date()) {
+  const ms = order.createdAt?.toMillis?.() ?? (order.expiresAt ? order.expiresAt - 300000 : 0);
+  if (!ms) return false;
+  return bratislavaTodayYMD(new Date(ms)) === bratislavaTodayYMD(nowDate);
+}
+
+function applyRoleUI() {
+  const ctrl = $("#orderingModeCtrl");
+  const roleBadge = $("#roleBadge");
+  const histTitle = $("#historyTitle");
+  if (ctrl) ctrl.hidden = userRole !== "admin";
+  if (roleBadge) {
+    if (userRole === "staff") {
+      roleBadge.textContent = "Kuchyňa · len dnešné objednávky";
+      roleBadge.hidden = false;
+    } else {
+      roleBadge.hidden = true;
+    }
+  }
+  if (histTitle) {
+    histTitle.textContent = userRole === "staff" ? "Dnešné vybavené objednávky" : "História objednávok";
+  }
+}
 
 function bratislavaNow(nowDate = new Date()) {
   const parts = new Intl.DateTimeFormat("en-GB", {
@@ -1023,10 +1152,11 @@ function updateOrderingToggleUI(nowDate = new Date()) {
     } else if (orderingMode === "auto" && !sched.open) {
       warn.hidden = false;
       warn.className = "awarn awarn--paused";
+      const hint = userRole === "admin" ? " Pre testovanie prepnite hore na <strong>Zapnuté</strong>." : "";
       warn.innerHTML =
         sched.reason === "cutoff"
-          ? `Online objednávky sú automaticky <strong>VYPNUTÉ</strong> (${sched.cutoffMinutes} minút pred záverečnou, od ${esc(sched.cutoffTime)}). Pre testovanie prepnite hore na <strong>Zapnuté</strong>.`
-          : `Online objednávky sú automaticky <strong>VYPNUTÉ</strong> (mimo otváracej doby${sched.nextLabel ? ` · najbližšie sa zapnú ${esc(sched.nextLabel)}` : ""}). Pre testovanie prepnite hore na <strong>Zapnuté</strong>.`;
+          ? `Online objednávky sú automaticky <strong>VYPNUTÉ</strong> (${sched.cutoffMinutes} minút pred záverečnou, od ${esc(sched.cutoffTime)}).${hint}`
+          : `Online objednávky sú automaticky <strong>VYPNUTÉ</strong> (mimo otváracej doby${sched.nextLabel ? ` · najbližšie sa zapnú ${esc(sched.nextLabel)}` : ""}).${hint}`;
     } else {
       warn.hidden = true;
     }
@@ -1074,6 +1204,7 @@ async function setOrderingMode(nextMode) {
 }
 
 $("#orderingModeCtrl").addEventListener("click", (e) => {
+  if (userRole !== "admin") return;
   const btn = e.target.closest("[data-order-mode]");
   if (!btn) return;
   setOrderingMode(btn.dataset.orderMode);
@@ -1140,8 +1271,19 @@ $("#pendingList").addEventListener("click", (e) => {
 
 $("#acceptedList").addEventListener("click", (e) => {
   const doneBtn = e.target.closest("[data-complete-id]");
-  if (!doneBtn) return;
-  completeOrder(doneBtn.dataset.completeId, doneBtn);
+  if (doneBtn) {
+    completeOrder(doneBtn.dataset.completeId, doneBtn);
+    return;
+  }
+  const cancelBtn = e.target.closest("[data-cancel-id]");
+  if (cancelBtn) {
+    cancelOrder(cancelBtn.dataset.cancelId, cancelBtn);
+  }
+});
+
+$("#historyList").addEventListener("click", (e) => {
+  const delBtn = e.target.closest("[data-delete-id]");
+  if (delBtn) deleteOrder(delBtn.dataset.deleteId, delBtn);
 });
 
 $("#historyFilters").addEventListener("click", (e) => {
@@ -1160,6 +1302,7 @@ if (configured && auth) {
     if (!user || user.isAnonymous) {
       resolvingIds.clear();
       lastBeepAt = 0;
+      userRole = null;
       if (unsubOrders) {
         unsubOrders();
         unsubOrders = null;
@@ -1168,23 +1311,29 @@ if (configured && auth) {
         unsubSettings();
         unsubSettings = null;
       }
+      applyRoleUI();
       updateSoundBtn();
       showView(false);
       return;
     }
 
-    if ((user.email || "").toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+    const role = resolveRole(user.email);
+    if (!role) {
       resolvingIds.clear();
       lastBeepAt = 0;
+      userRole = null;
+      applyRoleUI();
       updateSoundBtn();
-      errEl.textContent = "Tento účet nemá oprávnenie administrátora.";
+      errEl.textContent = "Tento účet nemá oprávnenie do správy objednávok.";
       errEl.hidden = false;
       await signOut(auth);
       showView(false);
       return;
     }
 
+    userRole = role;
     errEl.hidden = true;
+    applyRoleUI();
     showView(true);
     updateNotifBtn();
     updateSoundBtn();
