@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=19">
+  <link rel="stylesheet" href="css/admin.css?v=20">
 </head>
 
 <body class="admin-body">
@@ -118,13 +118,34 @@
             <button type="button" class="filter-pill" data-filter="expired" aria-selected="false">Vypršané</button>
           </div>
         </div>
+        <div class="filter-pills filter-pills--date" id="historyDateFilters" role="tablist" aria-label="Filter podľa obdobia">
+          <button type="button" class="filter-pill" data-date-filter="today" aria-selected="false">Dnes</button>
+          <button type="button" class="filter-pill" data-date-filter="yesterday" aria-selected="false">Včera</button>
+          <button type="button" class="filter-pill" data-date-filter="7d" aria-selected="false">7 dní</button>
+          <button type="button" class="filter-pill" data-date-filter="30d" aria-selected="false">30 dní</button>
+          <button type="button" class="filter-pill" data-date-filter="all" aria-selected="true">Všetky</button>
+        </div>
         <div class="history-list" id="historyList"></div>
       </section>
     </main>
   </div>
 
-  <script src="js/data.js?v=19"></script>
-  <script type="module" src="js/admin.js?v=19"></script>
+  <!-- Potvrdzovacie okno pre zmazanie / zrušenie objednávky -->
+  <div class="cmodal" id="adminConfirmModal" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <div class="cmodal__backdrop" data-confirm-close></div>
+    <div class="cmodal__panel">
+      <h3 class="cmodal__title" id="confirmTitle">Potvrdiť akciu</h3>
+      <p class="cmodal__desc" id="confirmDesc"></p>
+      <div class="cmodal__summary" id="confirmSummary"></div>
+      <div class="cmodal__actions">
+        <button type="button" class="btn btn--ghost" id="confirmCancelBtn" data-confirm-close>Ponechať</button>
+        <button type="button" class="abtn abtn--reject" id="confirmOkBtn">Potvrdiť</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/data.js?v=20"></script>
+  <script type="module" src="js/admin.js?v=20"></script>
 </body>
 
 </html>

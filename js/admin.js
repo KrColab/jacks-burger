@@ -52,6 +52,8 @@ let chimeAudio = null;
 let chimeUrl = null;
 let audioUnlocked = false;
 let historyFilter = "all";
+let historyDateFilter = "all";
+let pendingConfirmAction = null;
 
 /* ---------- Registrácia Service Workera (pre iPhone PWA & notifikácie) ---------- */
 if ("serviceWorker" in navigator) {
@@ -470,47 +472,105 @@ async function completeOrder(id, triggerBtn) {
   }
 }
 
-async function cancelOrder(id, triggerBtn) {
-  if (!db) return;
-  if (!confirm("Zrušiť túto prijatú objednávku (napr. na žiadosť zákazníka)? Presunie sa do Zrušených.")) return;
-  const origText = triggerBtn ? triggerBtn.textContent : "";
-  if (triggerBtn) {
-    triggerBtn.disabled = true;
-    triggerBtn.textContent = "Ruším…";
-  }
-  try {
-    await updateDoc(doc(db, "orders", id), {
-      status: "cancelled",
-      cancelledAt: serverTimestamp()
-    });
-  } catch (err) {
-    console.error("Chyba zrušenia objednávky:", err);
-    if (triggerBtn) {
-      triggerBtn.disabled = false;
-      triggerBtn.textContent = origText || "Zrušiť";
-    }
-    alert("Nepodarilo sa zrušiť objednávku. Skontrolujte Firestore pravidlá.");
-  }
+function closeConfirmModal() {
+  const modal = $("#adminConfirmModal");
+  if (!modal) return;
+  modal.hidden = true;
+  pendingConfirmAction = null;
+  document.body.style.overflow = "";
 }
 
-async function deleteOrder(id, triggerBtn) {
-  if (!db || userRole !== "admin") return;
-  if (!confirm("Natrvalo odstrániť túto objednávku z databázy? Akcia sa nedá vrátiť.")) return;
-  const origText = triggerBtn ? triggerBtn.textContent : "";
-  if (triggerBtn) {
-    triggerBtn.disabled = true;
-    triggerBtn.textContent = "Odstraňujem…";
-  }
-  try {
-    await deleteDoc(doc(db, "orders", id));
-  } catch (err) {
-    console.error("Chyba odstránenia objednávky:", err);
-    if (triggerBtn) {
-      triggerBtn.disabled = false;
-      triggerBtn.textContent = origText || "Odstrániť z histórie";
+function openOrderConfirm({ order, title, desc, confirmLabel, onConfirm }) {
+  const modal = $("#adminConfirmModal");
+  if (!modal || !order) return;
+  const itemsHtml = (order.items || [])
+    .map((it) => {
+      const extras = [it.sauce ? `Omáčka: ${it.sauce}` : "", ...addonNames(it).map((n) => `+ ${n}`)].filter(Boolean);
+      return `<li><b>${it.qty}×</b> ${esc(it.name)}${extras.length ? ` <span style="color:var(--muted)">(${esc(extras.join(", "))})</span>` : ""}</li>`;
+    })
+    .join("");
+
+  $("#confirmTitle").textContent = title;
+  $("#confirmDesc").textContent = desc;
+  $("#confirmSummary").innerHTML = `
+    <div class="cmodal__row">
+      <strong>${esc(order.name || "Zákazník")}</strong>
+      <span class="cmodal__price">${eur(order.total || 0)}</span>
+    </div>
+    <div class="cmodal__row">
+      <span>${esc(fmtDateTime(order))}</span>
+      <span>${esc(order.phone || "")}</span>
+    </div>
+    <div>${esc(fmtAddress(order))} · ${esc(order.payment || "Hotovosť")}</div>
+    ${itemsHtml ? `<ul class="cmodal__items">${itemsHtml}</ul>` : ""}`;
+
+  const okBtn = $("#confirmOkBtn");
+  okBtn.disabled = false;
+  okBtn.textContent = confirmLabel;
+  pendingConfirmAction = onConfirm;
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function cancelOrder(id, triggerBtn) {
+  if (!db) return;
+  const order = allOrders.find((o) => o.id === id);
+  if (!order) return;
+  openOrderConfirm({
+    order,
+    title: "Zrušiť prijatú objednávku",
+    desc: "Objednávka sa presunie medzi zrušené a zákazníkovi sa aktualizuje jej stav.",
+    confirmLabel: "Áno, zrušiť",
+    onConfirm: async () => {
+      const origText = triggerBtn ? triggerBtn.textContent : "";
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = "Ruším…";
+      }
+      try {
+        await updateDoc(doc(db, "orders", id), {
+          status: "cancelled",
+          cancelledAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error("Chyba zrušenia objednávky:", err);
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = origText || "Zrušiť";
+        }
+        alert("Nepodarilo sa zrušiť objednávku. Skontrolujte Firestore pravidlá.");
+      }
     }
-    alert("Nepodarilo sa odstrániť objednávku. Skontrolujte Firestore pravidlá.");
-  }
+  });
+}
+
+function deleteOrder(id, triggerBtn) {
+  if (!db || userRole !== "admin") return;
+  const order = allOrders.find((o) => o.id === id);
+  if (!order) return;
+  openOrderConfirm({
+    order,
+    title: "Odstrániť objednávku",
+    desc: "Skontrolujte prosím údaje nižšie. Táto objednávka sa natrvalo vymaže z databázy a akcia sa nedá vrátiť.",
+    confirmLabel: "Natrvalo odstrániť",
+    onConfirm: async () => {
+      const origText = triggerBtn ? triggerBtn.textContent : "";
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = "Odstraňujem…";
+      }
+      try {
+        await deleteDoc(doc(db, "orders", id));
+      } catch (err) {
+        console.error("Chyba odstránenia objednávky:", err);
+        if (triggerBtn) {
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = origText || "Odstrániť z histórie";
+        }
+        alert("Nepodarilo sa odstrániť objednávku. Skontrolujte Firestore pravidlá.");
+      }
+    }
+  });
 }
 
 function checkExpirations() {
@@ -607,7 +667,8 @@ function renderOrders() {
 
   const history = allOrders
     .filter((o) => o.status !== "pending" && o.status !== "accepted")
-    .filter((o) => historyFilter === "all" || o.status === historyFilter);
+    .filter((o) => historyFilter === "all" || o.status === historyFilter)
+    .filter((o) => userRole === "staff" || matchesDateFilter(o, historyDateFilter));
 
   const countEl = $("#pendingCount");
   countEl.textContent = String(pending.length);
@@ -709,77 +770,104 @@ function renderOrders() {
   };
   if (!history.length) {
     historyEl.innerHTML = `<div class="empty-box"><strong>${
-      userRole === "staff" ? "Dnes zatiaľ žiadne vybavené objednávky" : "História je zatiaľ prázdna"
+      userRole === "staff" ? "Dnes zatiaľ žiadne vybavené objednávky" : "História pre tento výber je prázdna"
     }</strong>Dokončené, zrušené, zamietnuté a vypršané objednávky sa zobrazia tu.</div>`;
   } else {
-    historyEl.innerHTML = history
-      .map((o) => {
-        const st = o.status || "expired";
-        const addrText = fmtAddress(o);
-        const completedAtMs = o.completedAt?.toMillis?.();
-        const cancelledAtMs = o.cancelledAt?.toMillis?.();
-        const timeInfo = `${fmtDateTime(o)}${
-          completedAtMs
-            ? ` · dokončené ${fmtClock(completedAtMs)}`
-            : cancelledAtMs
-              ? ` · zrušené ${fmtClock(cancelledAtMs)}`
-              : ""
-        }`;
-        const itemsHtml = (o.items || [])
-          .map((it) => {
-            const sauceHtml = it.sauce
-              ? `<div class="horder__item-sauce">Omáčka k hranolkám: ${esc(it.sauce)}</div>`
-              : "";
-            const names = addonNames(it);
-            const addonsHtml = names.length
-              ? `<div class="horder__item-addons">Prílohy: ${names.map((n) => `+ ${esc(n)}`).join(", ")}</div>`
-              : "";
-            return `<li><div class="horder__item-main"><span><b>${it.qty}×</b> ${esc(it.name)}</span>${sauceHtml}${addonsHtml}</div><span class="horder__item-price">${eur(it.price * it.qty)}</span></li>`;
-          })
-          .join("");
+    const todayYMD = bratislavaTodayYMD();
+    const dayGroups = new Map();
+    history.forEach((o) => {
+      const ymd = bratislavaTodayYMD(new Date(orderTimestampMs(o)));
+      if (!dayGroups.has(ymd)) dayGroups.set(ymd, []);
+      dayGroups.get(ymd).push(o);
+    });
 
-        const metaParts = [
-          `<span class="horder__meta-item"><span class="horder__meta-lbl">Telefón:</span> ${esc(o.phone || "")}</span>`,
-          `<span class="horder__meta-item"><span class="horder__meta-lbl">Adresa:</span> ${esc(addrText)}</span>`
-        ];
-        if (o.email) {
-          metaParts.push(`<span class="horder__meta-item"><span class="horder__meta-lbl">E-mail:</span> ${esc(o.email)}</span>`);
-        }
-        if (o.estimatedMinutes) {
-          metaParts.push(`<span class="horder__meta-item"><span class="horder__meta-lbl">Čas doručenia:</span> ${o.estimatedMinutes} min</span>`);
-        }
-
-        const delivSub =
-          typeof o.deliveryFee === "number" && o.deliveryFee > 0
-            ? `<span class="horder__price-sub">vrátane donášky ${eur(o.deliveryFee)}</span>`
+    const renderHistoryCard = (o) => {
+      const st = o.status || "expired";
+      const addrText = fmtAddress(o);
+      const completedAtMs = o.completedAt?.toMillis?.();
+      const cancelledAtMs = o.cancelledAt?.toMillis?.();
+      const timeInfo = `${fmtDateTime(o)}${
+        completedAtMs
+          ? ` · dokončené ${fmtClock(completedAtMs)}`
+          : cancelledAtMs
+            ? ` · zrušené ${fmtClock(cancelledAtMs)}`
+            : ""
+      }`;
+      const itemsHtml = (o.items || [])
+        .map((it) => {
+          const sauceHtml = it.sauce
+            ? `<div class="horder__item-sauce">Omáčka k hranolkám: ${esc(it.sauce)}</div>`
             : "";
-
-        const deleteBtnHtml =
-          userRole === "admin"
-            ? `<div class="horder__foot"><button type="button" class="horder__del" data-delete-id="${esc(o.id)}">Odstrániť z histórie</button></div>`
+          const names = addonNames(it);
+          const addonsHtml = names.length
+            ? `<div class="horder__item-addons">Prílohy: ${names.map((n) => `+ ${esc(n)}`).join(", ")}</div>`
             : "";
+          return `<li><div class="horder__item-main"><span><b>${it.qty}×</b> ${esc(it.name)}</span>${sauceHtml}${addonsHtml}</div><span class="horder__item-price">${eur(it.price * it.qty)}</span></li>`;
+        })
+        .join("");
 
-        return `
-          <article class="horder horder--${esc(st)}">
-            <div class="horder__head">
-              <div class="horder__head-main">
-                <strong class="horder__name">${esc(o.name || "Zákazník")}</strong>
-                <span class="hbadge hbadge--${esc(st)}">${esc(statusLabels[st] || st)}</span>
-                ${paymentBadgeHTML(o.payment, true)}
-              </div>
-              <div class="horder__head-right">
-                <span class="horder__time">${esc(timeInfo)}</span>
-                <div class="horder__price-wrap">
-                  <span class="horder__price">${eur(o.total || 0)}</span>
-                  ${delivSub}
-                </div>
+      const metaParts = [
+        `<span class="horder__meta-item"><span class="horder__meta-lbl">Telefón:</span> ${esc(o.phone || "")}</span>`,
+        `<span class="horder__meta-item"><span class="horder__meta-lbl">Adresa:</span> ${esc(addrText)}</span>`
+      ];
+      if (o.email) {
+        metaParts.push(`<span class="horder__meta-item"><span class="horder__meta-lbl">E-mail:</span> ${esc(o.email)}</span>`);
+      }
+      if (o.estimatedMinutes) {
+        metaParts.push(`<span class="horder__meta-item"><span class="horder__meta-lbl">Čas doručenia:</span> ${o.estimatedMinutes} min</span>`);
+      }
+
+      const delivSub =
+        typeof o.deliveryFee === "number" && o.deliveryFee > 0
+          ? `<span class="horder__price-sub">vrátane donášky ${eur(o.deliveryFee)}</span>`
+          : "";
+
+      const deleteBtnHtml =
+        userRole === "admin"
+          ? `<div class="horder__foot"><button type="button" class="horder__del" data-delete-id="${esc(o.id)}">Odstrániť z histórie</button></div>`
+          : "";
+
+      return `
+        <article class="horder horder--${esc(st)}">
+          <div class="horder__head">
+            <div class="horder__head-main">
+              <strong class="horder__name">${esc(o.name || "Zákazník")}</strong>
+              <span class="hbadge hbadge--${esc(st)}">${esc(statusLabels[st] || st)}</span>
+              ${paymentBadgeHTML(o.payment, true)}
+            </div>
+            <div class="horder__head-right">
+              <span class="horder__time">${esc(timeInfo)}</span>
+              <div class="horder__price-wrap">
+                <span class="horder__price">${eur(o.total || 0)}</span>
+                ${delivSub}
               </div>
             </div>
-            <div class="horder__meta">${metaParts.join("")}</div>
-            <ul class="horder__items-list">${itemsHtml}</ul>
-            ${o.note ? `<div class="horder__note">Poznámka: ${esc(o.note)}</div>` : ""}
-            ${deleteBtnHtml}
-          </article>`;
+          </div>
+          <div class="horder__meta">${metaParts.join("")}</div>
+          <ul class="horder__items-list">${itemsHtml}</ul>
+          ${o.note ? `<div class="horder__note">Poznámka: ${esc(o.note)}</div>` : ""}
+          ${deleteBtnHtml}
+        </article>`;
+    };
+
+    historyEl.innerHTML = Array.from(dayGroups.entries())
+      .map(([ymd, dayOrders]) => {
+        const completedSum = dayOrders
+          .filter((o) => o.status === "completed")
+          .reduce((sum, o) => sum + Number(o.total || 0), 0);
+        const dayMeta = `${fmtOrderCount(dayOrders.length)}${
+          completedSum > 0 ? ` · dokončené ${eur(completedSum)}` : ""
+        }`;
+        return `
+          <div class="history-day" data-day="${esc(ymd)}">
+            <div class="history-day__head">
+              <span class="history-day__label">${esc(fmtDateHeading(ymd, todayYMD))}</span>
+              <span class="history-day__meta">${esc(dayMeta)}</span>
+            </div>
+            <div class="history-day__cards">
+              ${dayOrders.map(renderHistoryCard).join("")}
+            </div>
+          </div>`;
       })
       .join("");
   }
@@ -842,7 +930,7 @@ function ordersQuery() {
       limit(150)
     );
   }
-  return query(collection(db, "orders"), orderBy("expiresAt", "desc"), limit(150));
+  return query(collection(db, "orders"), orderBy("expiresAt", "desc"), limit(300));
 }
 
 async function syncOrdersOnce() {
@@ -1014,17 +1102,51 @@ function bratislavaStartOfTodayMs(nowDate = new Date()) {
   return Date.UTC(y, m - 1, d) - 3600000;
 }
 
+function orderTimestampMs(order) {
+  return order.createdAt?.toMillis?.() ?? (order.expiresAt ? order.expiresAt - 300000 : Date.now());
+}
+
 function isOrderFromToday(order, nowDate = new Date()) {
-  const ms = order.createdAt?.toMillis?.() ?? (order.expiresAt ? order.expiresAt - 300000 : 0);
-  if (!ms) return false;
+  const ms = orderTimestampMs(order);
   return bratislavaTodayYMD(new Date(ms)) === bratislavaTodayYMD(nowDate);
+}
+
+function matchesDateFilter(order, filter, nowDate = new Date()) {
+  if (!filter || filter === "all") return true;
+  const orderYMD = bratislavaTodayYMD(new Date(orderTimestampMs(order)));
+  const todayYMD = bratislavaTodayYMD(nowDate);
+  if (filter === "today") return orderYMD === todayYMD;
+  if (filter === "yesterday") return orderYMD === addDaysYMD(todayYMD, -1);
+  if (filter === "7d") return orderYMD >= addDaysYMD(todayYMD, -6);
+  if (filter === "30d") return orderYMD >= addDaysYMD(todayYMD, -29);
+  return true;
+}
+
+function fmtDateHeading(ymd, todayYMD) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const shortDate = `${d}. ${m}. ${y}`;
+  if (ymd === todayYMD) return `Dnes · ${shortDate}`;
+  if (ymd === addDaysYMD(todayYMD, -1)) return `Včera · ${shortDate}`;
+  const weekday = new Intl.DateTimeFormat("sk-SK", { weekday: "long", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, d))
+  );
+  const capWeekday = weekday ? weekday.charAt(0).toUpperCase() + weekday.slice(1) : "";
+  return capWeekday ? `${capWeekday} · ${shortDate}` : shortDate;
+}
+
+function fmtOrderCount(n) {
+  if (n === 1) return "1 objednávka";
+  if (n >= 2 && n <= 4) return `${n} objednávky`;
+  return `${n} objednávok`;
 }
 
 function applyRoleUI() {
   const ctrl = $("#orderingModeCtrl");
   const roleBadge = $("#roleBadge");
   const histTitle = $("#historyTitle");
+  const dateFilters = $("#historyDateFilters");
   if (ctrl) ctrl.hidden = userRole !== "admin";
+  if (dateFilters) dateFilters.hidden = userRole !== "admin";
   if (roleBadge) {
     if (userRole === "staff") {
       roleBadge.textContent = "Kuchyňa · len dnešné objednávky";
@@ -1294,6 +1416,30 @@ $("#historyFilters").addEventListener("click", (e) => {
     el.setAttribute("aria-selected", String(el === pill));
   });
   renderOrders();
+});
+
+$("#historyDateFilters").addEventListener("click", (e) => {
+  const pill = e.target.closest("[data-date-filter]");
+  if (!pill) return;
+  historyDateFilter = pill.dataset.dateFilter;
+  $("#historyDateFilters").querySelectorAll(".filter-pill").forEach((el) => {
+    el.setAttribute("aria-selected", String(el === pill));
+  });
+  renderOrders();
+});
+
+$("#adminConfirmModal").addEventListener("click", (e) => {
+  if (e.target.closest("[data-confirm-close]")) closeConfirmModal();
+});
+
+$("#confirmOkBtn").addEventListener("click", async () => {
+  const act = pendingConfirmAction;
+  closeConfirmModal();
+  if (typeof act === "function") await act();
+});
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !$("#adminConfirmModal").hidden) closeConfirmModal();
 });
 
 if (configured && auth) {
