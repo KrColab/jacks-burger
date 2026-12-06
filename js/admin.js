@@ -2,7 +2,7 @@
    Admin Dashboard – živý príjem objednávok (Firebase Auth + Firestore)
    ===================================================================== */
 
-import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=38";
+import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=39";
 import { subscribePriceOverrides } from "./prices-sync.js";
 import {
   isWebBluetoothSupported,

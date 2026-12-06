@@ -2,7 +2,7 @@
    Správa cien – úprava cenníka menu, záloh a donášky (len vlastník)
    ===================================================================== */
 
-import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=38";
+import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=39";
 import { priceKeyFor, getDefaultPricesSnapshot } from "./prices-sync.js";
 import {
   onAuthStateChanged,
