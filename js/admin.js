@@ -2,7 +2,7 @@
    Admin Dashboard – živý príjem objednávok (Firebase Auth + Firestore)
    ===================================================================== */
 
-import { getFirebaseServices, ADMIN_EMAIL, STAFF_EMAILS } from "./firebase-config.js";
+import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=38";
 import { subscribePriceOverrides } from "./prices-sync.js";
 import {
   isWebBluetoothSupported,
@@ -1806,16 +1806,6 @@ $("#logoutBtn").addEventListener("click", async () => {
   if (auth) await signOut(auth);
 });
 
-function resolveRole(email) {
-  const e = String(email || "").trim().toLowerCase();
-  if (!e) return null;
-  if (e === ADMIN_EMAIL.toLowerCase()) return "admin";
-  if (Array.isArray(STAFF_EMAILS) && STAFF_EMAILS.some((s) => String(s).trim().toLowerCase() === e)) {
-    return "staff";
-  }
-  return null;
-}
-
 function bratislavaStartOfTodayMs(nowDate = new Date()) {
   const ymd = bratislavaTodayYMD(nowDate);
   const [y, m, d] = ymd.split("-").map(Number);
@@ -2443,7 +2433,17 @@ if (configured && auth) {
       return;
     }
 
-    const role = resolveRole(user.email);
+    let role = null;
+    try {
+      role = await resolveServerRole(db);
+    } catch (err) {
+      console.error("Overenie oprávnenia zlyhalo:", err);
+      errEl.textContent = "Nepodarilo sa overiť oprávnenie. Skontrolujte pripojenie a Firestore pravidlá.";
+      errEl.hidden = false;
+      showView(false);
+      return;
+    }
+
     if (!role) {
       resolvingIds.clear();
       lastBeepAt = 0;

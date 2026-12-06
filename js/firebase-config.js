@@ -6,16 +6,17 @@
    2. Pridaj Web app (</>) a skopíruj hodnoty firebaseConfig nižšie.
    3. V Authentication → Sign-in method zapni:
       - Anonymous (Anonymné prihlásenie pre zákazníkov)
-      - Email/Password (Pre admin účet prevádzky)
-   4. V Authentication → Users vytvor admin účet s e-mailom uvedeným
-      nižšie v ADMIN_EMAIL.
-   5. V Firestore Database vytvor databázu (europe-west3 / eur3) a v záložke
+      - Email/Password (Pre účty prevádzky v pravidlách `firestore.rules`)
+   4. V Firestore Database vytvor databázu (europe-west3 / eur3) a v záložke
       Rules vlož obsah súboru `firestore.rules`.
+   5. Pre ochranu reCAPTCHA v3 (App Check) vlož svoj verejný Site Key nižšie
+      do RECAPTCHA_V3_SITE_KEY a registruj ho vo Firebase Console → App Check.
    ===================================================================== */
 
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js";
 import { getAuth } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { initializeFirestore } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { initializeFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 export const FIREBASE_CONFIG = {
   apiKey: "AIzaSyCFsKlTZenx9fkJx4d-2Ls2JzOHAi56KM8",
@@ -26,13 +27,9 @@ export const FIREBASE_CONFIG = {
   appId: "1:411649174123:web:5ce7b35b2bda65c27cdf2e"
 };
 
-// Tento e-mail sa musí presne zhodovať s admin účtom vo Firebase Auth
-// a s e-mailom v súbore `firestore.rules`.
-export const ADMIN_EMAIL = "jacksburgerdelivery@gmail.com";
-
-// Kuchynský účet (obsluha) – vidí iba dnešné objednávky a nemôže meniť režim ani mazať históriu.
-// E-mail sa musí zhodovať s účtom vo Firebase Auth a s pravidlom `isStaff()` v `firestore.rules`.
-export const STAFF_EMAILS = ["kuchyna@jacksburger.sk"];
+// Verejný reCAPTCHA v3 Site Key pre Firebase App Check (z Google reCAPTCHA Admin / Firebase App Check).
+// Kým je prázdny, App Check ostáva neaktívny; po vložení kľúča sa zapne automaticky na celom webe.
+export const RECAPTCHA_V3_SITE_KEY = "6LcHHEEuAAAAAEi43bcj1p9m8bkhCBIy7nMumCLx";
 
 // Čas na potvrdenie objednávky prevádzkou (5 minút = 300 000 ms)
 export const ORDER_TIMEOUT_MS = 300000;
@@ -50,20 +47,49 @@ export function isFirebaseConfigured() {
 let cachedServices = null;
 
 /**
- * Vráti inicializované Firebase služby (auth, db) alebo { configured: false }.
+ * Vráti inicializované Firebase služby (auth, db, appCheck) alebo { configured: false }.
  */
 export function getFirebaseServices() {
   if (!isFirebaseConfigured()) {
-    return { configured: false, app: null, auth: null, db: null };
+    return { configured: false, app: null, auth: null, db: null, appCheck: null };
   }
   if (cachedServices) return cachedServices;
 
   const app = getApps().length ? getApps()[0] : initializeApp(FIREBASE_CONFIG);
+  const siteKey = String(RECAPTCHA_V3_SITE_KEY || "").trim();
+  let appCheck = null;
+  if (siteKey && !siteKey.includes("VLOZ_") && !siteKey.includes("YOUR_")) {
+    appCheck = initializeAppCheck(app, {
+      provider: new ReCaptchaV3Provider(siteKey),
+      isTokenAutoRefreshEnabled: true
+    });
+  }
   const auth = getAuth(app);
   const db = initializeFirestore(app, {
     experimentalForceLongPolling: true
   });
 
-  cachedServices = { configured: true, app, auth, db };
+  cachedServices = { configured: true, app, auth, db, appCheck };
   return cachedServices;
+}
+
+/**
+ * Overí rolu prihláseného účtu priamo na serveri cez Firestore pravidlá (`/_role/admin`, `/_role/staff`),
+ * takže žiadne e-maily obsluhy ani majiteľa nemusia byť uložené v kóde stránky.
+ */
+export async function resolveServerRole(db) {
+  if (!db) return null;
+  try {
+    await getDoc(doc(db, "_role", "admin"));
+    return "admin";
+  } catch (err) {
+    if (err?.code !== "permission-denied") throw err;
+  }
+  try {
+    await getDoc(doc(db, "_role", "staff"));
+    return "staff";
+  } catch (err) {
+    if (err?.code !== "permission-denied") throw err;
+  }
+  return null;
 }

@@ -2,7 +2,7 @@
    Správa cien – úprava cenníka menu, záloh a donášky (len vlastník)
    ===================================================================== */
 
-import { getFirebaseServices, ADMIN_EMAIL } from "./firebase-config.js";
+import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=38";
 import { priceKeyFor, getDefaultPricesSnapshot } from "./prices-sync.js";
 import {
   onAuthStateChanged,
@@ -552,8 +552,18 @@ if (configured && auth) {
       return;
     }
 
-    const email = String(user.email || "").trim().toLowerCase();
-    if (email !== String(ADMIN_EMAIL || "").trim().toLowerCase()) {
+    let role = null;
+    try {
+      role = await resolveServerRole(db);
+    } catch (err) {
+      console.error("Overenie oprávnenia zlyhalo:", err);
+      errEl.textContent = "Nepodarilo sa overiť oprávnenie. Skontrolujte pripojenie a Firestore pravidlá.";
+      errEl.hidden = false;
+      showViewMode("login");
+      return;
+    }
+
+    if (role !== "admin") {
       if (unsubPrices) {
         unsubPrices();
         unsubPrices = null;
