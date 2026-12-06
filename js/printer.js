@@ -19,11 +19,38 @@ const PRINTER_SERVICE_UUIDS = [
 const CHUNK_SIZE = 20;
 const CHUNK_DELAY_MS = 18;
 const LINE_WIDTH = 32;
+const PRINTER_STORAGE_KEY = "jacks_bt_printer_v1";
 
 let bleDevice = null;
 let bleCharacteristic = null;
 let printQueue = Promise.resolve();
 const stateListeners = new Set();
+
+function saveSavedPrinter(dev) {
+  if (!dev) return;
+  try {
+    localStorage.setItem(PRINTER_STORAGE_KEY, JSON.stringify({ id: dev.id || "", name: dev.name || "" }));
+  } catch {
+    // ignoruj chybu kvóty
+  }
+}
+
+function loadSavedPrinter() {
+  try {
+    const raw = localStorage.getItem(PRINTER_STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearSavedPrinter() {
+  try {
+    localStorage.removeItem(PRINTER_STORAGE_KEY);
+  } catch {
+    // ignoruj
+  }
+}
 
 function notifyListeners() {
   const connected = isPrinterConnected();
@@ -86,27 +113,68 @@ async function ensureGattConnected() {
   return bleCharacteristic;
 }
 
-export async function connectPrinter() {
-  if (!isWebBluetoothSupported()) {
-    throw new Error("Prehliadač nepodporuje Web Bluetooth. Použite Google Chrome na Androide.");
-  }
-
-  const device = await navigator.bluetooth.requestDevice({
-    acceptAllDevices: true,
-    optionalServices: PRINTER_SERVICE_UUIDS
-  });
-
+function attachDevice(device) {
   if (bleDevice && bleDevice !== device) {
     bleDevice.removeEventListener?.("gattserverdisconnected", handleDisconnected);
   }
   bleDevice = device;
   bleDevice.addEventListener?.("gattserverdisconnected", handleDisconnected);
+}
 
+export async function tryAutoReconnectPrinter() {
+  if (isPrinterConnected()) return true;
+  if (!isWebBluetoothSupported() || typeof navigator.bluetooth.getDevices !== "function") {
+    return false;
+  }
+  const saved = loadSavedPrinter();
+  if (!saved) return false;
+  try {
+    const devices = await navigator.bluetooth.getDevices();
+    if (!Array.isArray(devices) || !devices.length) return false;
+    const match =
+      devices.find((d) => saved.id && d.id === saved.id) ||
+      devices.find((d) => /^PTP/i.test(d.name || ""));
+    if (!match) return false;
+    attachDevice(match);
+    await ensureGattConnected();
+    saveSavedPrinter(match);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function connectPrinter({ showAll = false } = {}) {
+  if (!isWebBluetoothSupported()) {
+    throw new Error("Prehliadač nepodporuje Web Bluetooth. Použite Google Chrome na Androide.");
+  }
+
+  if (!showAll) {
+    const autoOk = await tryAutoReconnectPrinter();
+    if (autoOk) return { name: getPrinterName() };
+  }
+
+  const options = showAll
+    ? { acceptAllDevices: true, optionalServices: PRINTER_SERVICE_UUIDS }
+    : {
+        filters: [
+          { namePrefix: "PTP" },
+          { namePrefix: "Cashino" },
+          { services: ["000018f0-0000-1000-8000-00805f9b34fb"] },
+          { services: ["49535343-fe7d-4ae5-8fa9-9fafd205e455"] }
+        ],
+        optionalServices: PRINTER_SERVICE_UUIDS
+      };
+
+  const device = await navigator.bluetooth.requestDevice(options);
+  attachDevice(device);
   await ensureGattConnected();
+  saveSavedPrinter(device);
   return { name: getPrinterName() };
 }
 
 export function disconnectPrinter() {
+  clearSavedPrinter();
   if (bleDevice?.gatt?.connected) {
     try {
       bleDevice.gatt.disconnect();

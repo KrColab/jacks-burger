@@ -9,11 +9,12 @@ import {
   isPrinterConnected,
   getPrinterName,
   onPrinterStateChange,
+  tryAutoReconnectPrinter,
   connectPrinter,
   disconnectPrinter,
   printOrderReceipt,
   printTestReceipt
-} from "./printer.js";
+} from "./printer.js?v=37";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -2465,6 +2466,7 @@ if (configured && auth) {
     updateOrderingToggleUI();
     subscribeOrderingSettings();
     subscribeOrders();
+    tryAutoReconnectPrinter().catch(() => {});
   });
 }
 
@@ -2493,6 +2495,9 @@ document.addEventListener("visibilitychange", () => {
       unsubSettings = null;
     }
     subscribeOrderingSettings();
+  }
+  if (!isPrinterConnected()) {
+    tryAutoReconnectPrinter().catch(() => {});
   }
 });
 
