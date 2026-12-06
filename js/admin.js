@@ -5,6 +5,16 @@
 import { getFirebaseServices, ADMIN_EMAIL, STAFF_EMAILS } from "./firebase-config.js";
 import { subscribePriceOverrides } from "./prices-sync.js";
 import {
+  isWebBluetoothSupported,
+  isPrinterConnected,
+  getPrinterName,
+  onPrinterStateChange,
+  connectPrinter,
+  disconnectPrinter,
+  printOrderReceipt,
+  printTestReceipt
+} from "./printer.js";
+import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut
@@ -44,9 +54,12 @@ let orderingBusy = false;
 let userRole = null; // "admin" | "staff" | null
 let lastBeepAt = 0;
 const resolvingIds = new Set();
+const busyOrderIds = new Set();
 let initialLoaded = false;
 let knownPendingIds = new Set();
 let expiringIds = new Set();
+let activeQueryDayYMD = "";
+let hiddenAt = 0;
 let soundEnabled = true;
 let audioCtx = null;
 let chimeAudio = null;
@@ -444,7 +457,11 @@ function fmtDateTime(order) {
 
 /* ---------- Auto-expirácia a zmena statusu ---------- */
 async function updateOrderStatus(id, status, triggerBtn, eta) {
-  if (!db) return;
+  if (!db || busyOrderIds.has(id)) return;
+  const orderSnapshot = allOrders.find((o) => o.id === id);
+  if (!orderSnapshot || orderSnapshot.status !== "pending") return;
+
+  busyOrderIds.add(id);
   if (triggerBtn) triggerBtn.disabled = true;
   resolvingIds.add(id);
   updateSoundBtn();
@@ -459,17 +476,35 @@ async function updateOrderStatus(id, status, triggerBtn, eta) {
     }
     await updateDoc(doc(db, "orders", id), payload);
     selectedEtas.delete(id);
+
+    if (status === "accepted" && isPrinterConnected()) {
+      const updatedOrder = {
+        ...orderSnapshot,
+        status: "accepted",
+        ...(payload.estimatedMinutes ? { estimatedMinutes: payload.estimatedMinutes } : {}),
+        ...(payload.estimatedAt ? { estimatedAt: payload.estimatedAt } : {})
+      };
+      printOrderReceipt(updatedOrder).catch((err) => {
+        console.warn("Automatická tlač po prijatí zlyhala:", err);
+      });
+    }
   } catch (err) {
     console.error("Chyba aktualizácie objednávky:", err);
     resolvingIds.delete(id);
     updateSoundBtn();
     if (triggerBtn) triggerBtn.disabled = false;
     alert("Nepodarilo sa uložiť zmenu stavu. Skontrolujte pripojenie a Firestore pravidlá.");
+  } finally {
+    busyOrderIds.delete(id);
   }
 }
 
 async function completeOrder(id, triggerBtn) {
-  if (!db) return;
+  if (!db || busyOrderIds.has(id)) return;
+  const current = allOrders.find((o) => o.id === id);
+  if (!current || current.status !== "accepted") return;
+
+  busyOrderIds.add(id);
   const origText = triggerBtn ? triggerBtn.textContent : "";
   if (triggerBtn) {
     triggerBtn.disabled = true;
@@ -487,6 +522,42 @@ async function completeOrder(id, triggerBtn) {
       triggerBtn.textContent = origText || "Dokončiť";
     }
     alert("Nepodarilo sa označiť objednávku ako dokončenú. Skontrolujte Firestore pravidlá.");
+  } finally {
+    busyOrderIds.delete(id);
+  }
+}
+
+async function reprintOrder(id, triggerBtn) {
+  const order = allOrders.find((o) => o.id === id);
+  if (!order) return;
+  const origText = triggerBtn ? triggerBtn.textContent : "";
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "Tlačím…";
+  }
+  try {
+    if (isWebBluetoothSupported() && !isPrinterConnected()) {
+      await connectPrinter();
+    }
+    await printOrderReceipt(order, { allowBrowserFallback: !isWebBluetoothSupported() });
+    if (triggerBtn) {
+      triggerBtn.textContent = "Vytlačené";
+      setTimeout(() => {
+        if (triggerBtn.isConnected) triggerBtn.textContent = origText || "Vytlačiť";
+      }, 1500);
+    }
+  } catch (err) {
+    if (err?.name !== "NotFoundError") {
+      console.error("Tlač objednávky zlyhala:", err);
+      alert(err?.message || "Nepodarilo sa vytlačiť objednávku. Skontrolujte Bluetooth tlačiareň.");
+    }
+    if (triggerBtn && triggerBtn.isConnected) {
+      triggerBtn.textContent = origText || "Vytlačiť";
+    }
+  } finally {
+    if (triggerBtn && triggerBtn.isConnected) {
+      triggerBtn.disabled = false;
+    }
   }
 }
 
@@ -584,6 +655,8 @@ function deleteOrder(id, triggerBtn) {
         triggerBtn.textContent = "Odstraňujem…";
       }
       try {
+        if (busyOrderIds.has(id)) return;
+        busyOrderIds.add(id);
         await deleteDoc(doc(db, "orders", id));
       } catch (err) {
         console.error("Chyba odstránenia objednávky:", err);
@@ -592,6 +665,8 @@ function deleteOrder(id, triggerBtn) {
           triggerBtn.textContent = origText || "Odstrániť z histórie";
         }
         alert("Nepodarilo sa odstrániť objednávku. Skontrolujte Firestore pravidlá.");
+      } finally {
+        busyOrderIds.delete(id);
       }
     }
   });
@@ -1185,7 +1260,14 @@ function checkExpirations() {
   if (!db) return;
   const now = Date.now();
   allOrders.forEach((o) => {
-    if (o.status === "pending" && o.expiresAt && now >= o.expiresAt && !expiringIds.has(o.id)) {
+    if (
+      o.status === "pending" &&
+      o.expiresAt &&
+      now >= o.expiresAt &&
+      !expiringIds.has(o.id) &&
+      !resolvingIds.has(o.id) &&
+      !busyOrderIds.has(o.id)
+    ) {
       expiringIds.add(o.id);
       updateDoc(doc(db, "orders", o.id), {
         status: "expired",
@@ -1355,13 +1437,15 @@ function renderOrders() {
           const metaLine = `${fmtDateTime(o)}${editedAtMs ? ` · upravené ${fmtClock(editedAtMs)}` : ""}`;
           const btnsHtml =
             userRole === "admin"
-              ? `<div class="aorder__btns aorder__btns--admin">
+              ? `<div class="aorder__btns aorder__btns--admin-3">
                    <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
                    <button type="button" class="abtn abtn--edit" data-edit-id="${esc(o.id)}">Upraviť</button>
+                   <button type="button" class="abtn abtn--print" data-print-id="${esc(o.id)}">Vytlačiť</button>
                    <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
                  </div>`
-              : `<div class="aorder__btns">
+              : `<div class="aorder__btns aorder__btns--staff">
                    <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
+                   <button type="button" class="abtn abtn--print" data-print-id="${esc(o.id)}">Vytlačiť</button>
                    <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
                  </div>`;
           return `
@@ -1527,6 +1611,10 @@ function applyOrdersSnapshot(incoming) {
     const found = visible.find((o) => o.id === id);
     if (!found || found.status !== "pending") resolvingIds.delete(id);
   }
+  for (const id of expiringIds) {
+    const found = visible.find((o) => o.id === id);
+    if (!found || found.status !== "pending") expiringIds.delete(id);
+  }
 
   const currentPending = visible.filter((o) => o.status === "pending");
   const newPending = initialLoaded
@@ -1556,6 +1644,7 @@ function applyOrdersSnapshot(incoming) {
 
 function ordersQuery() {
   if (userRole === "staff") {
+    activeQueryDayYMD = bratislavaTodayYMD();
     return query(
       collection(db, "orders"),
       where("expiresAt", ">=", bratislavaStartOfTodayMs()),
@@ -1563,6 +1652,7 @@ function ordersQuery() {
       limit(150)
     );
   }
+  activeQueryDayYMD = "";
   return query(collection(db, "orders"), orderBy("expiresAt", "desc"), limit(300));
 }
 
@@ -1586,10 +1676,6 @@ function subscribeOrders() {
     unsubOrders();
     unsubOrders = null;
   }
-  if (unsubSettings) {
-    unsubSettings();
-    unsubSettings = null;
-  }
   const liveEl = $("#liveIndicator");
   const liveTxt = $("#liveText");
   liveEl.className = "admin-live";
@@ -1608,10 +1694,6 @@ function subscribeOrders() {
         unsubOrders();
         unsubOrders = null;
       }
-      if (unsubSettings) {
-        unsubSettings();
-        unsubSettings = null;
-      }
       liveEl.className = "admin-live is-err";
       liveTxt.textContent = "Chyba pripojenia – skúšam znova…";
       reconnectTimer = setTimeout(() => {
@@ -1623,8 +1705,19 @@ function subscribeOrders() {
   );
 }
 
+function updateTabletClock(nowDate = new Date()) {
+  const el = $("#tabletClock");
+  if (!el) return;
+  el.textContent = fmtClock(nowDate.getTime());
+}
+
 function tickTimers() {
   const now = Date.now();
+  const nowDate = new Date(now);
+  updateTabletClock(nowDate);
+  if (userRole === "staff" && activeQueryDayYMD && bratislavaTodayYMD(nowDate) !== activeQueryDayYMD) {
+    subscribeOrders();
+  }
   checkExpirations();
   allOrders.forEach((o) => {
     if (o.status === "pending") {
@@ -1649,7 +1742,7 @@ function tickTimers() {
       if (badge) badge.classList.toggle("is-late", etaRem.late);
     }
   });
-  updateOrderingToggleUI();
+  updateOrderingToggleUI(nowDate);
   checkAlarmTick(false);
 }
 
@@ -2026,6 +2119,119 @@ $("#pendingList").addEventListener("click", (e) => {
   updateOrderStatus(btn.dataset.id, act, btn, eta);
 });
 
+function updatePrinterBtn() {
+  const btn = $("#printerBtn");
+  if (!btn) return;
+  if (!isWebBluetoothSupported()) {
+    btn.hidden = true;
+    return;
+  }
+  btn.hidden = false;
+  if (isPrinterConnected()) {
+    btn.textContent = `Tlačiareň: ${getPrinterName()}`;
+    btn.classList.add("btn--printer-ok");
+  } else {
+    btn.textContent = "Pripojiť tlačiareň";
+    btn.classList.remove("btn--printer-ok");
+  }
+}
+
+onPrinterStateChange(updatePrinterBtn);
+updatePrinterBtn();
+
+function openPrinterManageModal() {
+  const modal = $("#adminConfirmModal");
+  if (!modal) return;
+  $("#confirmTitle").textContent = "Bluetooth tlačiareň";
+  $("#confirmDesc").textContent = `Pripojená tlačiareň: ${getPrinterName()}. Prijaté objednávky sa tlačia automaticky.`;
+  $("#confirmSummary").innerHTML = `
+    <div class="cmodal__row">
+      <span>Stav spojenia</span>
+      <strong style="color:#86EFAC">Pripojená</strong>
+    </div>
+    <button type="button" class="btn btn--ghost btn--sm" id="printerTestBtn" style="align-self:flex-start;margin-top:4px">Vytlačiť skúšobný lístok</button>`;
+  const testBtn = $("#printerTestBtn");
+  if (testBtn) {
+    testBtn.addEventListener("click", async () => {
+      testBtn.disabled = true;
+      testBtn.textContent = "Tlačím…";
+      try {
+        await printTestReceipt();
+        testBtn.textContent = "Odoslané na tlačiareň";
+      } catch (err) {
+        testBtn.textContent = "Vytlačiť skúšobný lístok";
+        alert(err?.message || "Skúšobná tlač zlyhala.");
+      } finally {
+        testBtn.disabled = false;
+      }
+    });
+  }
+  const okBtn = $("#confirmOkBtn");
+  okBtn.disabled = false;
+  okBtn.textContent = "Odpojiť tlačiareň";
+  pendingConfirmAction = () => {
+    disconnectPrinter();
+    updatePrinterBtn();
+  };
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+$("#printerBtn")?.addEventListener("click", async () => {
+  if (!isWebBluetoothSupported()) return;
+  if (isPrinterConnected()) {
+    openPrinterManageModal();
+    return;
+  }
+  const btn = $("#printerBtn");
+  btn.disabled = true;
+  btn.textContent = "Pripájam…";
+  try {
+    await connectPrinter();
+  } catch (err) {
+    if (err?.name !== "NotFoundError") {
+      console.error("Pripojenie tlačiarne zlyhalo:", err);
+      alert(err?.message || "Tlačiareň sa nepodarilo pripojiť. Skontrolujte, či je zapnutý Bluetooth a tlačiareň.");
+    }
+  } finally {
+    btn.disabled = false;
+    updatePrinterBtn();
+  }
+});
+
+async function initBatteryStatus() {
+  const badge = $("#batteryBadge");
+  const pctEl = $("#batteryPct");
+  const fillEl = $("#batteryFill");
+  const boltEl = $("#batteryBolt");
+  if (!badge || !pctEl || typeof navigator.getBattery !== "function") return;
+  try {
+    const battery = await navigator.getBattery();
+    const render = () => {
+      const pct = Math.max(0, Math.min(100, Math.round(Number(battery.level || 0) * 100)));
+      const charging = Boolean(battery.charging);
+      pctEl.textContent = `${pct}%`;
+      if (fillEl) {
+        const w = Math.max(1.6, (14.4 * pct) / 100);
+        fillEl.setAttribute("width", w.toFixed(1));
+      }
+      if (boltEl) boltEl.hidden = !charging;
+      badge.classList.toggle("is-charging", charging);
+      badge.classList.toggle("is-low", !charging && pct <= 20);
+      badge.classList.toggle("is-mid", !charging && pct > 20 && pct <= 40);
+      badge.hidden = false;
+    };
+    render();
+    battery.addEventListener("levelchange", render);
+    battery.addEventListener("chargingchange", render);
+  } catch {
+    // Battery API zablokované alebo nedostupné
+  }
+}
+
+updateTabletClock();
+initBatteryStatus();
+
 $("#acceptedList").addEventListener("click", (e) => {
   const doneBtn = e.target.closest("[data-complete-id]");
   if (doneBtn) {
@@ -2035,6 +2241,11 @@ $("#acceptedList").addEventListener("click", (e) => {
   const editBtn = e.target.closest("[data-edit-id]");
   if (editBtn) {
     openEditModal(editBtn.dataset.editId);
+    return;
+  }
+  const printBtn = e.target.closest("[data-print-id]");
+  if (printBtn) {
+    reprintOrder(printBtn.dataset.printId, printBtn);
     return;
   }
   const cancelBtn = e.target.closest("[data-cancel-id]");
@@ -2262,18 +2473,34 @@ if (configured && db) {
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden || $("#adminView").hidden) return;
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    return;
+  }
+  if ($("#adminView").hidden) return;
+  updateTabletClock();
   updateSoundBtn();
   updateOrderingToggleUI();
+  updateNotifBtn();
   if (!auth?.currentUser || auth.currentUser.isAnonymous) return;
+  const elapsed = hiddenAt ? Date.now() - hiddenAt : 0;
+  hiddenAt = 0;
   syncOrdersOnce();
-  if (!unsubOrders) subscribeOrders();
+  if (!unsubOrders || elapsed > 10000) subscribeOrders();
+  if (!unsubSettings || elapsed > 10000) {
+    if (unsubSettings) {
+      unsubSettings();
+      unsubSettings = null;
+    }
+    subscribeOrderingSettings();
+  }
 });
 
 window.addEventListener("online", () => {
   if ($("#adminView").hidden) return;
   if (auth?.currentUser && !auth.currentUser.isAnonymous) {
     subscribeOrders();
+    if (!unsubSettings) subscribeOrderingSettings();
   }
 });
 

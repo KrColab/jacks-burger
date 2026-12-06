@@ -195,6 +195,53 @@
 .admin-live.is-err { color: #FCA5A5; }
 .admin-live.is-err .dot { background: var(--red); }
 
+.admin-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 2px;
+}
+.tablet-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.tablet-status__clock:empty { display: none; }
+.battery-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  background: var(--elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  font: 600 11.5px/15px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.battery-pill[hidden] { display: none; }
+.battery-icon { width: 20px; height: 12px; flex: none; }
+.battery-bolt { width: 10px; height: 12px; flex: none; }
+.battery-bolt[hidden] { display: none; }
+.battery-pill.is-charging {
+  border-color: rgba(34, 197, 94, .5);
+  color: #86EFAC;
+}
+.battery-pill.is-mid {
+  border-color: rgba(234, 179, 8, .5);
+  color: var(--gold-soft);
+}
+.battery-pill.is-low {
+  border-color: rgba(239, 68, 68, .6);
+  background: rgba(239, 68, 68, .15);
+  color: #FCA5A5;
+}
+
 .admin-top__actions {
   display: flex;
   flex-wrap: wrap;
@@ -203,6 +250,11 @@
 .admin-top__actions .btn[hidden] { display: none; }
 .btn--ok {
   border-color: rgba(34, 197, 94, .45);
+  color: #86EFAC;
+}
+.btn--printer-ok {
+  border-color: rgba(34, 197, 94, .5);
+  background: rgba(34, 197, 94, .12);
   color: #86EFAC;
 }
 .btn--paused {
@@ -677,10 +729,16 @@
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
-.aorder__btns--admin {
+.aorder__btns--admin,
+.aorder__btns--staff {
   grid-template-columns: 1fr 1fr;
 }
-.aorder__btns--admin .abtn--accept {
+.aorder__btns--admin-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.aorder__btns--admin .abtn--accept,
+.aorder__btns--admin-3 .abtn--accept,
+.aorder__btns--staff .abtn--accept {
   grid-column: 1 / -1;
 }
 .abtn--edit {
@@ -692,6 +750,16 @@
   border-color: var(--flame);
   color: #fff;
   background: rgba(249, 115, 22, .16);
+}
+.abtn--print {
+  background: var(--elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+}
+.abtn--print:hover {
+  border-color: var(--flame);
+  color: #fff;
+  background: rgba(249, 115, 22, .14);
 }
 .abtn {
   padding: 13px 16px;
