@@ -2,8 +2,8 @@
    Admin Dashboard – živý príjem objednávok (Firebase Auth + Firestore)
    ===================================================================== */
 
-import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=39";
-import { subscribePriceOverrides } from "./prices-sync.js";
+import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=40";
+import { subscribePriceOverrides, buildPriceCatalog, ensurePriceCatalogSynced } from "./prices-sync.js?v=40";
 import {
   isWebBluetoothSupported,
   isPrinterConnected,
@@ -53,6 +53,7 @@ let reconnectTimer = null;
 let orderingMode = "auto";
 let orderingBusy = false;
 let userRole = null; // "admin" | "staff" | null
+let pricesLoaded = false;
 let lastBeepAt = 0;
 const resolvingIds = new Set();
 const busyOrderIds = new Set();
@@ -1290,6 +1291,110 @@ function fmtRemainingEta(estimatedAt, now = Date.now()) {
   return { text: `po termíne ${Math.abs(diffMin)} min`, late: true };
 }
 
+function verifyOrderPricing(o) {
+  if (!o || o.editedAt || typeof MENU === "undefined") {
+    return { ok: true, expectedTotal: Number(o?.total || 0), actualTotal: Number(o?.total || 0), reasons: [] };
+  }
+  const cat = buildPriceCatalog();
+  const delivLookup = new Map(
+    Object.entries(cat.delivery).map(([k, v]) => [k.trim().toLowerCase(), v])
+  );
+  const reasons = [];
+  let expectedSubtotal = 0;
+  let meals = 0;
+
+  (o.items || []).forEach((it) => {
+    const qty = Math.max(1, Number(it?.qty || 1));
+    const name = String(it?.name || "");
+    const hasKnownItem = Object.prototype.hasOwnProperty.call(cat.items, name);
+    const baseUnit = hasKnownItem ? Number(cat.items[name]) : Number(it?.price || 0);
+    if (!hasKnownItem) {
+      reasons.push(`${name || "Položka"}: neznáma položka v cenníku`);
+    }
+
+    let addonsSum = 0;
+    const rawAddons = Array.isArray(it?.addons) ? it.addons : [];
+    if (rawAddons.length) {
+      const customType = cat.customizable[name];
+      const amap = customType === "burger" ? cat.burgerAddons : customType === "pizza" ? cat.pizzaAddons : null;
+      if (!amap) {
+        reasons.push(`${name}: prílohy pre túto položku nie sú v ponuke`);
+      } else {
+        rawAddons.forEach((a) => {
+          const aName = String(a?.name || "");
+          if (!Object.prototype.hasOwnProperty.call(amap, aName)) {
+            reasons.push(`${name}: neznáma príloha (${aName})`);
+          } else {
+            const expectedA = Number(amap[aName]);
+            addonsSum += expectedA;
+            if (Math.abs(Number(a?.price || 0) - expectedA) > 0.01) {
+              reasons.push(`${name} (+ ${aName}): zmenená cena prílohy`);
+            }
+          }
+        });
+      }
+    }
+
+    if (hasKnownItem && Object.prototype.hasOwnProperty.call(cat.deposits, name)) {
+      const expectedDep = Number(cat.deposits[name]);
+      if (Math.abs(Number(it?.deposit || 0) - expectedDep) > 0.01) {
+        reasons.push(`${name}: nesedí záloha za obal`);
+      }
+    }
+
+    const expectedUnit = Number((baseUnit + addonsSum).toFixed(2));
+    const actualUnit = Number(it?.price || 0);
+    if (hasKnownItem && Math.abs(actualUnit - expectedUnit) > 0.01) {
+      reasons.push(`${qty}× ${name}: odoslané ${eur(actualUnit)} namiesto ${eur(expectedUnit)}`);
+    }
+
+    expectedSubtotal += expectedUnit * qty;
+    if (cat.meals[name]) meals += qty;
+  });
+
+  expectedSubtotal = Number(expectedSubtotal.toFixed(2));
+
+  const addrText = fmtAddress(o);
+  const isPickup = o.deliveryType === "pickup" || addrText === "Osobný odber";
+  let expectedDeliveryFee = 0;
+  if (!isPickup) {
+    const cityKey = String(o.city || "").trim().toLowerCase();
+    const zone = delivLookup.get(cityKey);
+    if (!zone) {
+      reasons.push(`Neznáma obec doručenia (${o.city || "neuvedená"})`);
+      expectedDeliveryFee = Number(o.deliveryFee || 0);
+    } else if (meals < 1) {
+      reasons.push("Donáška bez hlavného jedla");
+      expectedDeliveryFee = Number(zone.fee);
+    } else {
+      expectedDeliveryFee = meals >= zone.freeFrom ? 0 : Number(zone.fee);
+    }
+    if (typeof o.deliveryFee === "number" && Math.abs(Number(o.deliveryFee) - expectedDeliveryFee) > 0.01) {
+      reasons.push(`Donáška: odoslané ${eur(o.deliveryFee)} namiesto ${eur(expectedDeliveryFee)}`);
+    }
+  } else if (typeof o.deliveryFee === "number" && Math.abs(Number(o.deliveryFee)) > 0.01) {
+    reasons.push(`Osobný odber má nesprávny poplatok za donášku (${eur(o.deliveryFee)})`);
+  }
+
+  const expectedTotal = Number((expectedSubtotal + expectedDeliveryFee).toFixed(2));
+  const actualTotal = Number(o.total || 0);
+  if (typeof o.subtotal === "number" && Math.abs(Number(o.subtotal) - expectedSubtotal) > 0.02 && !reasons.length) {
+    reasons.push(`Medzisúčet: odoslané ${eur(o.subtotal)} namiesto ${eur(expectedSubtotal)}`);
+  }
+  if (Math.abs(actualTotal - expectedTotal) > 0.02 && !reasons.length) {
+    reasons.push(`Súčet objednávky nesedí s položkami`);
+  }
+
+  return {
+    ok: reasons.length === 0 && Math.abs(actualTotal - expectedTotal) <= 0.02,
+    expectedSubtotal,
+    expectedDeliveryFee,
+    expectedTotal,
+    actualTotal,
+    reasons
+  };
+}
+
 function orderBodyHTML(o) {
   const itemsHtml = (o.items || [])
     .map((it) => {
@@ -1343,6 +1448,21 @@ function orderBodyHTML(o) {
          <strong>${eur(o.total || 0)}</strong>
        </div>`;
 
+  const priceCheck =
+    o.status === "pending" || (o.status === "accepted" && !o.editedAt)
+      ? verifyOrderPricing(o)
+      : { ok: true, reasons: [] };
+  const tamperHtml = !priceCheck.ok
+    ? `<div class="aorder__tamper" role="alert">
+         <div class="aorder__tamper-title">POZOR: Nesúlad ceny s aktuálnym cenníkom</div>
+         <div class="aorder__tamper-diff">Odoslané: <strong>${eur(priceCheck.actualTotal)}</strong> · Podľa cenníka: <strong>${eur(priceCheck.expectedTotal)}</strong></div>
+         <ul class="aorder__tamper-list">${priceCheck.reasons
+           .slice(0, 4)
+           .map((r) => `<li>${esc(r)}</li>`)
+           .join("")}</ul>
+       </div>`
+    : "";
+
   return `
     <div class="aorder__details">
       <div class="aorder__detail-row"><span class="aorder__detail-lbl">Telefón</span><a href="tel:${esc(telHref)}">${esc(o.phone || "")}</a></div>
@@ -1351,6 +1471,7 @@ function orderBodyHTML(o) {
       ${noteHtml}
     </div>
     <ul class="aorder__items">${itemsHtml}</ul>
+    ${tamperHtml}
     ${totalsHtml}`;
 }
 
@@ -2466,12 +2587,19 @@ if (configured && auth) {
     updateOrderingToggleUI();
     subscribeOrderingSettings();
     subscribeOrders();
+    if (userRole === "admin" && pricesLoaded) {
+      ensurePriceCatalogSynced(db);
+    }
     tryAutoReconnectPrinter().catch(() => {});
   });
 }
 
 if (configured && db) {
-  subscribePriceOverrides(db);
+  subscribePriceOverrides(db, () => {
+    pricesLoaded = true;
+    if (userRole === "admin") ensurePriceCatalogSynced(db);
+    if (!$("#adminView").hidden) renderOrders();
+  });
 }
 
 document.addEventListener("visibilitychange", () => {

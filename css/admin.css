@@ -1656,6 +1656,35 @@
   pointer-events: none;
 }
 
+.aorder__tamper {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: rgba(239, 68, 68, .14);
+  border: 1px solid rgba(239, 68, 68, .55);
+  color: #FCA5A5;
+  font-size: 12.5px;
+  line-height: 17px;
+}
+.aorder__tamper-title {
+  font-weight: 700;
+  color: #FECACA;
+  margin-bottom: 3px;
+}
+.aorder__tamper-diff {
+  color: #FEE2E2;
+  margin-bottom: 4px;
+}
+.aorder__tamper-diff strong { color: #FFFFFF; }
+.aorder__tamper-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #FCA5A5;
+}
+
 @media (max-width: 600px) {
   .admin-card-link {
     flex-direction: column;

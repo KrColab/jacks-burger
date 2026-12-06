@@ -20,6 +20,193 @@ service cloud.firestore {
       return isAdmin() || isStaff();
     }
 
+    function addonVal(a, m) {
+      return a is map
+        && a.name is string
+        && a.name in m
+        && a.price is number
+        && math.abs(a.price - m[a.name]) < 0.01
+        ? a.price
+        : -999999.0;
+    }
+
+    function sumAddonsList(a, m) {
+      let n = a.size();
+      return (n >= 1 ? addonVal(a[0], m) : 0.0)
+           + (n >= 2 ? addonVal(a[1], m) : 0.0)
+           + (n >= 3 ? addonVal(a[2], m) : 0.0)
+           + (n >= 4 ? addonVal(a[3], m) : 0.0)
+           + (n >= 5 ? addonVal(a[4], m) : 0.0)
+           + (n >= 6 ? addonVal(a[5], m) : 0.0)
+           + (n >= 7 ? addonVal(a[6], m) : 0.0)
+           + (n >= 8 ? addonVal(a[7], m) : 0.0);
+    }
+
+    function addonsValidSum(adds, itemName, cat, price) {
+      let okEmpty = adds is list && adds.size() == 0;
+      let m = itemName in cat.customizable
+        ? (cat.customizable[itemName] == 'burger' ? cat.burgerAddons : cat.pizzaAddons)
+        : {};
+      let s = okEmpty ? 0.0 : (adds is list && adds.size() <= 8 ? sumAddonsList(adds, m) : -999999.0);
+      return s >= 0.0 && math.abs(price - (cat.items[itemName] + s)) < 0.01;
+    }
+
+    function itemLineTotal(it, cat) {
+      return it is map
+        && it.name is string
+        && it.name in cat.items
+        && it.qty is int && it.qty >= 1 && it.qty <= 50
+        && it.price is number
+        && (!('addons' in it)
+            ? math.abs(it.price - cat.items[it.name]) < 0.01
+            : addonsValidSum(it.addons, it.name, cat, it.price))
+        ? it.price * it.qty
+        : -999999.0;
+    }
+
+    function sumItemsFirst10(items, sz, cat) {
+      return (sz > 0 ? itemLineTotal(items[0], cat) : 0.0)
+           + (sz > 1 ? itemLineTotal(items[1], cat) : 0.0)
+           + (sz > 2 ? itemLineTotal(items[2], cat) : 0.0)
+           + (sz > 3 ? itemLineTotal(items[3], cat) : 0.0)
+           + (sz > 4 ? itemLineTotal(items[4], cat) : 0.0)
+           + (sz > 5 ? itemLineTotal(items[5], cat) : 0.0)
+           + (sz > 6 ? itemLineTotal(items[6], cat) : 0.0)
+           + (sz > 7 ? itemLineTotal(items[7], cat) : 0.0)
+           + (sz > 8 ? itemLineTotal(items[8], cat) : 0.0)
+           + (sz > 9 ? itemLineTotal(items[9], cat) : 0.0);
+    }
+
+    function sumItemsNext5(items, sz, cat) {
+      return (sz > 10 ? itemLineTotal(items[10], cat) : 0.0)
+           + (sz > 11 ? itemLineTotal(items[11], cat) : 0.0)
+           + (sz > 12 ? itemLineTotal(items[12], cat) : 0.0)
+           + (sz > 13 ? itemLineTotal(items[13], cat) : 0.0)
+           + (sz > 14 ? itemLineTotal(items[14], cat) : 0.0);
+    }
+
+    function countMealsFirst10(items, sz, meals) {
+      return (sz > 0 && items[0].name in meals ? items[0].qty : 0)
+           + (sz > 1 && items[1].name in meals ? items[1].qty : 0)
+           + (sz > 2 && items[2].name in meals ? items[2].qty : 0)
+           + (sz > 3 && items[3].name in meals ? items[3].qty : 0)
+           + (sz > 4 && items[4].name in meals ? items[4].qty : 0)
+           + (sz > 5 && items[5].name in meals ? items[5].qty : 0)
+           + (sz > 6 && items[6].name in meals ? items[6].qty : 0)
+           + (sz > 7 && items[7].name in meals ? items[7].qty : 0)
+           + (sz > 8 && items[8].name in meals ? items[8].qty : 0)
+           + (sz > 9 && items[9].name in meals ? items[9].qty : 0);
+    }
+
+    function countMealsNext5(items, sz, meals) {
+      return (sz > 10 && items[10].name in meals ? items[10].qty : 0)
+           + (sz > 11 && items[11].name in meals ? items[11].qty : 0)
+           + (sz > 12 && items[12].name in meals ? items[12].qty : 0)
+           + (sz > 13 && items[13].name in meals ? items[13].qty : 0)
+           + (sz > 14 && items[14].name in meals ? items[14].qty : 0);
+    }
+
+    function validDelivery(d, sz, cat) {
+      let meals = countMealsFirst10(d.items, sz, cat.meals)
+                + (sz > 10 ? countMealsNext5(d.items, sz, cat.meals) : 0);
+      return meals <= 20 && (
+        d.deliveryType == 'pickup'
+          ? (d.deliveryFee == 0 && d.address == 'Osobný odber')
+          : ('city' in d
+              && d.city is string
+              && d.city in cat.delivery
+              && meals >= 1
+              && math.abs(d.deliveryFee - (meals >= cat.delivery[d.city].freeFrom ? 0 : cat.delivery[d.city].fee)) < 0.01)
+      );
+    }
+
+    function validCatalogPricing(d, cat) {
+      let sz = d.items.size();
+      let sub = sumItemsFirst10(d.items, sz, cat) + (sz > 10 ? sumItemsNext5(d.items, sz, cat) : 0.0);
+      return math.abs(d.subtotal - sub) < 0.02
+        && validDelivery(d, sz, cat)
+        && math.abs(d.total - (d.subtotal + d.deliveryFee)) < 0.02;
+    }
+
+    function fallbackItem(it) {
+      return it is map
+        && it.name is string && it.name.size() >= 1 && it.name.size() <= 120
+        && it.qty is int && it.qty >= 1 && it.qty <= 50
+        && it.price is number && it.price >= 0.5 && it.price <= 200
+        ? it.price * it.qty
+        : -999999.0;
+    }
+
+    function sumFallbackFirst10(items, sz) {
+      return (sz > 0 ? fallbackItem(items[0]) : 0.0)
+           + (sz > 1 ? fallbackItem(items[1]) : 0.0)
+           + (sz > 2 ? fallbackItem(items[2]) : 0.0)
+           + (sz > 3 ? fallbackItem(items[3]) : 0.0)
+           + (sz > 4 ? fallbackItem(items[4]) : 0.0)
+           + (sz > 5 ? fallbackItem(items[5]) : 0.0)
+           + (sz > 6 ? fallbackItem(items[6]) : 0.0)
+           + (sz > 7 ? fallbackItem(items[7]) : 0.0)
+           + (sz > 8 ? fallbackItem(items[8]) : 0.0)
+           + (sz > 9 ? fallbackItem(items[9]) : 0.0);
+    }
+
+    function sumFallbackNext5(items, sz) {
+      return (sz > 10 ? fallbackItem(items[10]) : 0.0)
+           + (sz > 11 ? fallbackItem(items[11]) : 0.0)
+           + (sz > 12 ? fallbackItem(items[12]) : 0.0)
+           + (sz > 13 ? fallbackItem(items[13]) : 0.0)
+           + (sz > 14 ? fallbackItem(items[14]) : 0.0);
+    }
+
+    function validFallbackPricing(d) {
+      let sz = d.items.size();
+      let sub = sumFallbackFirst10(d.items, sz) + (sz > 10 ? sumFallbackNext5(d.items, sz) : 0.0);
+      return math.abs(d.subtotal - sub) < 0.02
+        && (d.deliveryType != 'pickup' || d.deliveryFee == 0)
+        && math.abs(d.total - (d.subtotal + d.deliveryFee)) < 0.02;
+    }
+
+    function validOrderPricing(d) {
+      return exists(/databases/$(database)/documents/settings/catalog)
+        ? validCatalogPricing(d, get(/databases/$(database)/documents/settings/catalog).data)
+        : validFallbackPricing(d);
+    }
+
+    function validNewOrder(d) {
+      return d.keys().hasOnly([
+          'customerUid', 'name', 'firstName', 'lastName', 'phone', 'email',
+          'deliveryType', 'address', 'city', 'street', 'houseNo', 'floor',
+          'note', 'payment', 'items', 'subtotal', 'deliveryFee', 'total',
+          'status', 'createdAt', 'expiresAt'
+        ])
+        && d.customerUid == request.auth.uid
+        && d.status == 'pending'
+        && d.createdAt == request.time
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 80
+        && (!('firstName' in d) || (d.firstName is string && d.firstName.size() >= 2 && d.firstName.size() <= 40))
+        && (!('lastName' in d) || (d.lastName is string && d.lastName.size() >= 2 && d.lastName.size() <= 40))
+        && d.phone is string && d.phone.size() >= 6 && d.phone.size() <= 30
+        && (!('email' in d) || (d.email is string && d.email.size() <= 100))
+        && 'deliveryType' in d && d.deliveryType in ['delivery', 'pickup']
+        && d.address is string && d.address.size() >= 3 && d.address.size() <= 220
+        && (!('city' in d) || (d.city is string && d.city.size() <= 60))
+        && (!('street' in d) || (d.street is string && d.street.size() <= 100))
+        && (!('houseNo' in d) || (d.houseNo is string && d.houseNo.size() <= 20))
+        && (!('floor' in d) || (d.floor is string && d.floor.size() <= 20))
+        && d.note is string && d.note.size() <= 400
+        && d.payment in ['Hotovosť', 'Platobný terminál']
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 15
+        && 'subtotal' in d && d.subtotal is number && d.subtotal > 0 && d.subtotal <= 2000
+        && 'deliveryFee' in d && d.deliveryFee is number && d.deliveryFee >= 0 && d.deliveryFee <= 50
+        && d.total is number && d.total > 0 && d.total <= 2050
+        && d.expiresAt is number
+        && d.expiresAt >= request.time.toMillis() - 60000
+        && d.expiresAt <= request.time.toMillis() + 600000
+        && validOrderPricing(d)
+        && (!exists(/databases/$(database)/documents/settings/ordering)
+            || get(/databases/$(database)/documents/settings/ordering).data.enabled != false);
+    }
+
     match /orders/{orderId} {
       // Čítať smie zákazník vlastnú objednávku, prihlásený majiteľ (admin) alebo kuchyňa (len dnešné)
       allow read: if request.auth != null && (
@@ -28,50 +215,8 @@ service cloud.firestore {
         || (isStaff() && resource.data.expiresAt >= request.time.toMillis() - 93600000)
       );
 
-      // Vytvoriť smie každý prihlásený (aj anonymný) používateľ so svojím customerUid
-      allow create: if request.auth != null
-        && request.resource.data.keys().hasOnly([
-          'customerUid', 'name', 'firstName', 'lastName', 'phone', 'email',
-          'deliveryType', 'address', 'city', 'street', 'houseNo', 'floor',
-          'note', 'payment', 'items', 'subtotal', 'deliveryFee', 'total',
-          'status', 'createdAt', 'expiresAt'
-        ])
-        && request.resource.data.customerUid == request.auth.uid
-        && request.resource.data.status == 'pending'
-        && request.resource.data.createdAt == request.time
-        && request.resource.data.name is string
-        && request.resource.data.name.size() >= 2
-        && request.resource.data.name.size() <= 80
-        && (!('firstName' in request.resource.data) || (request.resource.data.firstName is string && request.resource.data.firstName.size() >= 2 && request.resource.data.firstName.size() <= 40))
-        && (!('lastName' in request.resource.data) || (request.resource.data.lastName is string && request.resource.data.lastName.size() >= 2 && request.resource.data.lastName.size() <= 40))
-        && request.resource.data.phone is string
-        && request.resource.data.phone.size() >= 6
-        && request.resource.data.phone.size() <= 30
-        && (!('email' in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 100))
-        && (!('deliveryType' in request.resource.data) || request.resource.data.deliveryType in ['delivery', 'pickup'])
-        && request.resource.data.address is string
-        && request.resource.data.address.size() >= 3
-        && request.resource.data.address.size() <= 220
-        && (!('city' in request.resource.data) || (request.resource.data.city is string && request.resource.data.city.size() <= 60))
-        && (!('street' in request.resource.data) || (request.resource.data.street is string && request.resource.data.street.size() <= 100))
-        && (!('houseNo' in request.resource.data) || (request.resource.data.houseNo is string && request.resource.data.houseNo.size() <= 20))
-        && (!('floor' in request.resource.data) || (request.resource.data.floor is string && request.resource.data.floor.size() <= 20))
-        && request.resource.data.note is string
-        && request.resource.data.note.size() <= 400
-        && request.resource.data.payment in ['Hotovosť', 'Platobný terminál']
-        && request.resource.data.items is list
-        && request.resource.data.items.size() >= 1
-        && request.resource.data.items.size() <= 50
-        && (!('subtotal' in request.resource.data) || (request.resource.data.subtotal is number && request.resource.data.subtotal > 0 && request.resource.data.subtotal <= 2000))
-        && (!('deliveryFee' in request.resource.data) || (request.resource.data.deliveryFee is number && request.resource.data.deliveryFee >= 0 && request.resource.data.deliveryFee <= 50))
-        && request.resource.data.total is number
-        && request.resource.data.total > 0
-        && request.resource.data.total <= 2050
-        && request.resource.data.expiresAt is number
-        && request.resource.data.expiresAt >= request.time.toMillis() - 60000
-        && request.resource.data.expiresAt <= request.time.toMillis() + 600000
-        && (!exists(/databases/$(database)/documents/settings/ordering)
-            || get(/databases/$(database)/documents/settings/ordering).data.enabled != false);
+      // Vytvoriť smie každý prihlásený (aj anonymný) používateľ so svojím customerUid a platnými cenami z cenníka
+      allow create: if request.auth != null && validNewOrder(request.resource.data);
 
       // Status smie meniť majiteľ aj kuchyňa (isOperator):
       // 1) z 'pending' na 'accepted' / 'rejected' / 'expired'
@@ -151,6 +296,24 @@ service cloud.firestore {
         && (!('delivery' in request.resource.data) || request.resource.data.delivery is map)
         && request.resource.data.updatedAt == request.time;
       allow delete: if isAdmin();
+    }
+
+    // Serverová snímka platných cien položiek pre kontrolu objednávok na úrovni pravidiel
+    match /settings/catalog {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'items', 'deposits', 'meals', 'customizable', 'burgerAddons', 'pizzaAddons', 'delivery', 'updatedAt'
+        ])
+        && request.resource.data.items is map
+        && request.resource.data.deposits is map
+        && request.resource.data.meals is map
+        && request.resource.data.customizable is map
+        && request.resource.data.burgerAddons is map
+        && request.resource.data.pizzaAddons is map
+        && request.resource.data.delivery is map
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if false;
     }
 
     // Serverové overenie roly (bez ukladania admin/staff e-mailov v klientskom JS)

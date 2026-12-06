@@ -2,8 +2,14 @@
    Správa cien – úprava cenníka menu, záloh a donášky (len vlastník)
    ===================================================================== */
 
-import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=39";
-import { priceKeyFor, getDefaultPricesSnapshot } from "./prices-sync.js";
+import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=40";
+import {
+  priceKeyFor,
+  getDefaultPricesSnapshot,
+  applyPriceOverrides,
+  syncPriceCatalog,
+  ensurePriceCatalogSynced
+} from "./prices-sync.js?v=40";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -383,6 +389,8 @@ async function savePrices() {
     };
 
     await setDoc(doc(db, "settings", "prices"), payload);
+    applyPriceOverrides(payload);
+    await syncPriceCatalog(db);
     hasUnsaved = false;
     $("#pricesStatus").textContent = "Uložené · zmeny platia na webe";
     showBanner("Zmeny cien boli uložené a okamžite platia na stránke.", "ok");
@@ -405,6 +413,8 @@ async function resetToDefaults() {
 
   try {
     await deleteDoc(doc(db, "settings", "prices"));
+    applyPriceOverrides(null);
+    await syncPriceCatalog(db);
     draft = createDraftFrom(null);
     hasUnsaved = false;
     $("#pricesStatus").textContent = "Obnovené pôvodné ceny";
@@ -430,6 +440,8 @@ function subscribeRemotePrices() {
     (snap) => {
       if (hasUnsaved) return;
       const data = snap.exists() ? snap.data() : null;
+      applyPriceOverrides(data);
+      ensurePriceCatalogSynced(db);
       draft = createDraftFrom(data);
       const countOverrides =
         (data?.items ? Object.keys(data.items).length : 0) +
