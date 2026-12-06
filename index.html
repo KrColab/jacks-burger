@@ -455,6 +455,7 @@
         <div class="owarn owarn--info" id="cartTestWarn" role="status"><strong>Testovacia prevádzka:</strong> Online objednávky momentálne ešte nie sú spustené, systém slúži iba na testovanie. Objednajte prosím telefonicky na <a href="tel:+421951473213">0951 473 213</a>.</div>
         <div class="owarn" id="cartPausedWarn" hidden role="alert"></div>
         <div class="owarn" id="cartClosedWarn" hidden>Prevádzka je momentálne zatvorená. Objednávku možno odoslať len počas otváracích hodín, alebo nám zavolajte na <a href="tel:+421951473213">0951 473 213</a>.</div>
+        <div class="owarn" id="cartPendingWarn" hidden role="alert">Máte odoslanú objednávku, ktorá čaká na potvrdenie prevádzkou. Ďalšiu objednávku môžete odoslať až po jej prijatí, zamietnutí alebo vypršaní.</div>
         <div class="owarn owarn--info" id="cartConfigWarn" hidden>Online objednávky ešte nie sú pripojené (chýba Firebase konfigurácia v <code>js/firebase-config.js</code>). Objednajte prosím telefonicky na <a href="tel:+421951473213">0951 473 213</a>.</div>
 
         <div id="cartItems" class="cart-list"></div>
@@ -586,7 +587,7 @@
 
   <script src="js/data.js?v=27"></script>
   <script src="js/app.js?v=30"></script>
-  <script type="module" src="js/order.js?v=40"></script>
+  <script type="module" src="js/order.js?v=41"></script>
 </body>
 
 </html>

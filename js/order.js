@@ -11,7 +11,7 @@ import {
 import {
   collection,
   doc,
-  addDoc,
+  writeBatch,
   query,
   where,
   getDocs,
@@ -974,6 +974,10 @@ function getHoursOrderState() {
   return { open: true, reason: "open", message: "" };
 }
 
+function hasPendingOrder() {
+  return myOrders.some((o) => effectiveStatus(o) === "pending");
+}
+
 function updateModalWarnings() {
   const testWarn = $("#cartTestWarn");
   if (testWarn) {
@@ -997,16 +1001,23 @@ function updateModalWarnings() {
       );
     }
   }
+  const hasPending = hasPendingOrder();
+  const pendingWarn = $("#cartPendingWarn");
+  if (pendingWarn) {
+    pendingWarn.hidden = !hasPending || isManuallyPaused || closedByHours;
+  }
   $("#cartConfigWarn").hidden = configured;
   const submitBtn = $("#orderSubmitBtn");
   if (submitBtn) {
-    submitBtn.disabled = !configured || isManuallyPaused || closedByHours || isSubmittingOrder;
+    submitBtn.disabled = !configured || isManuallyPaused || closedByHours || hasPending || isSubmittingOrder;
     if (isSubmittingOrder) {
       submitBtn.textContent = "Odosielam…";
     } else if (isManuallyPaused) {
       submitBtn.textContent = "Online objednávky sú pozastavené";
     } else if (closedByHours) {
       submitBtn.textContent = hoursState.reason === "cutoff" ? "Online objednávky na dnes uzavreté" : "Mimo otváracej doby";
+    } else if (hasPending) {
+      submitBtn.textContent = "Čaká sa na potvrdenie objednávky";
     } else {
       submitBtn.textContent = "Objednávka s povinnosťou platby";
     }
@@ -1096,6 +1107,7 @@ function renderMyOrders() {
   } else {
     badgeEl.hidden = true;
   }
+  updateModalWarnings();
 
   if (!configured) {
     listEl.innerHTML = `<div class="owarn owarn--info">História objednávok sa zobrazí po pripojení Firebase konfigurácie v <code>js/firebase-config.js</code>.</div>`;
@@ -1266,6 +1278,11 @@ async function submitOrder(e) {
       errEl.hidden = false;
       return;
     }
+  }
+  if (hasPendingOrder()) {
+    errEl.textContent = "Máte odoslanú objednávku, ktorá čaká na potvrdenie prevádzkou. Ďalšiu môžete odoslať až po jej prijatí, zamietnutí alebo vypršaní.";
+    errEl.hidden = false;
+    return;
   }
   const priceCheck = refreshCartPricesFromMenu();
   if (priceCheck.changed || priceCheck.removedCount > 0) {
@@ -1479,15 +1496,23 @@ async function submitOrder(e) {
       expiresAt
     };
 
-    const docRef = await addDoc(collection(db, "orders"), newOrderPayload);
+    const orderRef = doc(collection(db, "orders"));
+    const batch = writeBatch(db);
+    batch.set(orderRef, newOrderPayload);
+    batch.set(doc(db, "customerLocks", currentUid), {
+      orderId: orderRef.id,
+      expiresAt,
+      createdAt: serverTimestamp()
+    });
+    await batch.commit();
     notifyNewOrderNtfy();
 
     // Okamžite pridaj lokálne (ak ešte nedorazilo z onSnapshot), aby používateľ hneď videl odpočet
-    if (!myOrders.some((o) => o.id === docRef.id)) {
+    if (!myOrders.some((o) => o.id === orderRef.id)) {
       myOrders = sortMyOrders([
         ...myOrders,
         {
-          id: docRef.id,
+          id: orderRef.id,
           ...newOrderPayload,
           createdAt: null,
           localCreatedAt: Date.now()

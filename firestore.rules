@@ -200,11 +200,30 @@ service cloud.firestore {
         && 'deliveryFee' in d && d.deliveryFee is number && d.deliveryFee >= 0 && d.deliveryFee <= 50
         && d.total is number && d.total > 0 && d.total <= 2050
         && d.expiresAt is number
-        && d.expiresAt >= request.time.toMillis() - 60000
-        && d.expiresAt <= request.time.toMillis() + 600000
+        && d.expiresAt >= request.time.toMillis() + 120000
+        && d.expiresAt <= request.time.toMillis() + 480000
         && validOrderPricing(d)
         && (!exists(/databases/$(database)/documents/settings/ordering)
             || get(/databases/$(database)/documents/settings/ordering).data.enabled != false);
+    }
+
+    function canReplaceCustomerLock(prev) {
+      return !(prev.expiresAt is number)
+        || prev.expiresAt <= request.time.toMillis()
+        || !(prev.orderId is string)
+        || !exists(/databases/$(database)/documents/orders/$(prev.orderId))
+        || get(/databases/$(database)/documents/orders/$(prev.orderId)).data.status != 'pending';
+    }
+
+    function validCustomerLockWrite(uid) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['orderId', 'expiresAt', 'createdAt'])
+        && d.orderId is string && d.orderId.size() >= 1 && d.orderId.size() <= 128
+        && d.createdAt == request.time
+        && d.expiresAt is number
+        && existsAfter(/databases/$(database)/documents/orders/$(d.orderId))
+        && getAfter(/databases/$(database)/documents/orders/$(d.orderId)).data.customerUid == uid
+        && getAfter(/databases/$(database)/documents/orders/$(d.orderId)).data.expiresAt == d.expiresAt;
     }
 
     match /orders/{orderId} {
@@ -215,8 +234,11 @@ service cloud.firestore {
         || (isStaff() && resource.data.expiresAt >= request.time.toMillis() - 93600000)
       );
 
-      // Vytvoriť smie každý prihlásený (aj anonymný) používateľ so svojím customerUid a platnými cenami z cenníka
-      allow create: if request.auth != null && validNewOrder(request.resource.data);
+      // Vytvoriť smie prihlásený používateľ so svojím customerUid, platnými cenami a iba 1 čakajúcou objednávkou naraz
+      allow create: if request.auth != null
+        && validNewOrder(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/customerLocks/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/customerLocks/$(request.auth.uid)).data.orderId == orderId;
 
       // Status smie meniť majiteľ aj kuchyňa (isOperator):
       // 1) z 'pending' na 'accepted' / 'rejected' / 'expired'
@@ -314,6 +336,19 @@ service cloud.firestore {
         && request.resource.data.delivery is map
         && request.resource.data.updatedAt == request.time;
       allow delete: if false;
+    }
+
+    // Zámok proti odoslaniu viacerých čakajúcich objednávok naraz jedným zákazníkom
+    match /customerLocks/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && validCustomerLockWrite(uid);
+      allow update: if request.auth != null
+        && request.auth.uid == uid
+        && canReplaceCustomerLock(resource.data)
+        && validCustomerLockWrite(uid);
+      allow delete: if isAdmin();
     }
 
     // Serverové overenie roly (bez ukladania admin/staff e-mailov v klientskom JS)
