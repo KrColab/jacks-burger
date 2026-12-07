@@ -43,7 +43,7 @@ const esc = (s) =>
 
 const { configured, auth, db } = getFirebaseServices();
 
-const ALARM_INTERVAL_MS = 4000;
+const ALARM_INTERVAL_MS = 7300;
 const MAX_ADDON_QTY = 3;
 const DEFAULT_PAUSED_MESSAGE =
   "Online objednávky sú momentálne pozastavené. Objednajte prosím telefonicky na 0951 473 213.";
@@ -92,12 +92,15 @@ if ("serviceWorker" in navigator) {
 
 /* ---------- Zvukový signál (čistý zvonivý tón + HTML5 WAV fallback pre iOS) ---------- */
 const CHIME_SEQUENCE = [
-  { freq: 987.77, start: 0.0, dur: 0.16 },  // B5
-  { freq: 1318.51, start: 0.11, dur: 0.18 }, // E6
-  { freq: 1661.22, start: 0.22, dur: 0.42 }, // G#6
-  { freq: 987.77, start: 0.78, dur: 0.16 },  // B5
-  { freq: 1318.51, start: 0.89, dur: 0.18 }, // E6
-  { freq: 1661.22, start: 1.0, dur: 0.46 }   // G#6
+  { freq: 987.77, start: 0.0, dur: 0.18 },   // B5
+  { freq: 1318.51, start: 0.11, dur: 0.2 },  // E6
+  { freq: 1661.22, start: 0.22, dur: 0.48 }, // G#6
+  { freq: 987.77, start: 0.78, dur: 0.18 },  // B5
+  { freq: 1318.51, start: 0.89, dur: 0.2 },  // E6
+  { freq: 1661.22, start: 1.0, dur: 0.48 },  // G#6
+  { freq: 987.77, start: 1.56, dur: 0.18 },  // B5
+  { freq: 1318.51, start: 1.67, dur: 0.2 },  // E6
+  { freq: 1661.22, start: 1.78, dur: 0.5 }   // G#6
 ];
 
 function buildChimeWavUrl() {
@@ -132,16 +135,16 @@ function buildChimeWavUrl() {
       const lt = t - note.start;
       if (lt < 0 || lt >= note.dur) continue;
       const att = lt < 0.006 ? lt / 0.006 : 1;
-      const e1 = Math.exp(-lt / (note.dur * 0.42));
-      const e2 = Math.exp(-lt / (note.dur * 0.22));
-      const e3 = lt < 0.055 ? 1 - lt / 0.055 : 0;
+      const e1 = Math.exp(-lt / (note.dur * 0.55));
+      const e2 = Math.exp(-lt / (note.dur * 0.3));
+      const e3 = lt < 0.065 ? 1 - lt / 0.065 : 0;
       const tone =
-        0.85 * Math.sin(2 * Math.PI * note.freq * lt) * e1 +
-        0.38 * Math.sin(4 * Math.PI * note.freq * lt) * e2 +
-        0.14 * Math.sin(6 * Math.PI * note.freq * lt) * e3;
+        1.0 * Math.sin(2 * Math.PI * note.freq * lt) * e1 +
+        0.52 * Math.sin(4 * Math.PI * note.freq * lt) * e2 +
+        0.2 * Math.sin(6 * Math.PI * note.freq * lt) * e3;
       sum += tone * att;
     }
-    const sample = Math.tanh(sum * 1.15) * 0.94;
+    const sample = Math.tanh(sum * 2.1) * 0.99;
     const clamped = Math.max(-1, Math.min(1, sample));
     view.setInt16(44 + i * 2, clamped * 32767, true);
   }
@@ -249,20 +252,35 @@ async function playBeep() {
       }
       if (ctx.state === "running") {
         const startAt = ctx.currentTime + 0.02;
-        const masterBoost = ctx.createGain();
-        masterBoost.gain.setValueAtTime(1.45, startAt);
-        masterBoost.connect(ctx.destination);
+        let outNode = ctx.destination;
+
+        if (typeof ctx.createWaveShaper === "function") {
+          const shaper = ctx.createWaveShaper();
+          const curve = new Float32Array(1024);
+          for (let i = 0; i < curve.length; i += 1) {
+            const x = (i * 2) / (curve.length - 1) - 1;
+            curve[i] = Math.tanh(x * 2.2);
+          }
+          shaper.curve = curve;
+          shaper.oversample = "2x";
+          shaper.connect(ctx.destination);
+          outNode = shaper;
+        }
+
+        const preBoost = ctx.createGain();
+        preBoost.gain.setValueAtTime(2.2, startAt);
+        preBoost.connect(outNode);
 
         const comp = typeof ctx.createDynamicsCompressor === "function" ? ctx.createDynamicsCompressor() : null;
         if (comp) {
-          comp.threshold.setValueAtTime(-10, startAt);
-          comp.knee.setValueAtTime(12, startAt);
-          comp.ratio.setValueAtTime(8, startAt);
-          comp.attack.setValueAtTime(0.003, startAt);
-          comp.release.setValueAtTime(0.12, startAt);
-          comp.connect(masterBoost);
+          comp.threshold.setValueAtTime(-16, startAt);
+          comp.knee.setValueAtTime(8, startAt);
+          comp.ratio.setValueAtTime(16, startAt);
+          comp.attack.setValueAtTime(0.002, startAt);
+          comp.release.setValueAtTime(0.1, startAt);
+          comp.connect(preBoost);
         }
-        const dest = comp || masterBoost;
+        const dest = comp || preBoost;
 
         const playSineLayer = (freq, start, dur, peak) => {
           const osc = ctx.createOscillator();
@@ -280,9 +298,9 @@ async function playBeep() {
 
         CHIME_SEQUENCE.forEach((note) => {
           const t = startAt + note.start;
-          playSineLayer(note.freq, t, note.dur, 0.85);
-          playSineLayer(note.freq * 2, t, note.dur * 0.55, 0.38);
-          playSineLayer(note.freq * 3, t, 0.055, 0.14);
+          playSineLayer(note.freq, t, note.dur, 1.0);
+          playSineLayer(note.freq * 2, t, note.dur * 0.65, 0.52);
+          playSineLayer(note.freq * 3, t, 0.065, 0.2);
         });
         audioUnlocked = true;
         played = true;
