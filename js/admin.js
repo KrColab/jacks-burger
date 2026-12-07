@@ -90,15 +90,21 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-/* ---------- Zvukový signál (Web Audio API + HTML5 WAV fallback pre iOS) ---------- */
-const CHIME_TONES = [1567.98, 2093.0, 2637.02, 1567.98, 2093.0, 2637.02];
-const CHIME_STEP_SEC = 0.18;
-const CHIME_NOTE_SEC = 0.15;
+/* ---------- Zvukový signál (čistý zvonivý tón + HTML5 WAV fallback pre iOS) ---------- */
+const CHIME_SEQUENCE = [
+  { freq: 987.77, start: 0.0, dur: 0.16 },  // B5
+  { freq: 1318.51, start: 0.11, dur: 0.18 }, // E6
+  { freq: 1661.22, start: 0.22, dur: 0.42 }, // G#6
+  { freq: 987.77, start: 0.78, dur: 0.16 },  // B5
+  { freq: 1318.51, start: 0.89, dur: 0.18 }, // E6
+  { freq: 1661.22, start: 1.0, dur: 0.46 }   // G#6
+];
 
 function buildChimeWavUrl() {
   if (chimeUrl) return chimeUrl;
   const sampleRate = 44100;
-  const totalSamples = Math.ceil(sampleRate * (CHIME_TONES.length * CHIME_STEP_SEC + 0.06));
+  const totalSec = Math.max(...CHIME_SEQUENCE.map((n) => n.start + n.dur)) + 0.06;
+  const totalSamples = Math.ceil(sampleRate * totalSec);
   const buf = new ArrayBuffer(44 + totalSamples * 2);
   const view = new DataView(buf);
   const writeStr = (off, s) => {
@@ -120,22 +126,22 @@ function buildChimeWavUrl() {
 
   for (let i = 0; i < totalSamples; i++) {
     const t = i / sampleRate;
-    const idx = Math.floor(t / CHIME_STEP_SEC);
-    let sample = 0;
-    if (idx < CHIME_TONES.length) {
-      const localT = t - idx * CHIME_STEP_SEC;
-      if (localT < CHIME_NOTE_SEC) {
-        const attack = localT < 0.01 ? localT / 0.01 : 1;
-        const release = localT > 0.125 ? Math.max(0, (CHIME_NOTE_SEC - localT) / (CHIME_NOTE_SEC - 0.125)) : 1;
-        const env = attack * release;
-        const freq = CHIME_TONES[idx];
-        const raw =
-          Math.sin(2 * Math.PI * freq * localT) +
-          0.55 * Math.sin(4 * Math.PI * freq * localT) +
-          0.35 * Math.sin(6 * Math.PI * freq * localT);
-        sample = Math.tanh(raw * 1.8) * env * 0.96;
-      }
+    let sum = 0;
+    for (let j = 0; j < CHIME_SEQUENCE.length; j += 1) {
+      const note = CHIME_SEQUENCE[j];
+      const lt = t - note.start;
+      if (lt < 0 || lt >= note.dur) continue;
+      const att = lt < 0.006 ? lt / 0.006 : 1;
+      const e1 = Math.exp(-lt / (note.dur * 0.42));
+      const e2 = Math.exp(-lt / (note.dur * 0.22));
+      const e3 = lt < 0.055 ? 1 - lt / 0.055 : 0;
+      const tone =
+        0.85 * Math.sin(2 * Math.PI * note.freq * lt) * e1 +
+        0.38 * Math.sin(4 * Math.PI * note.freq * lt) * e2 +
+        0.14 * Math.sin(6 * Math.PI * note.freq * lt) * e3;
+      sum += tone * att;
     }
+    const sample = Math.tanh(sum * 1.15) * 0.94;
     const clamped = Math.max(-1, Math.min(1, sample));
     view.setInt16(44 + i * 2, clamped * 32767, true);
   }
@@ -243,47 +249,40 @@ async function playBeep() {
       }
       if (ctx.state === "running") {
         const startAt = ctx.currentTime + 0.02;
+        const masterBoost = ctx.createGain();
+        masterBoost.gain.setValueAtTime(1.45, startAt);
+        masterBoost.connect(ctx.destination);
+
         const comp = typeof ctx.createDynamicsCompressor === "function" ? ctx.createDynamicsCompressor() : null;
         if (comp) {
-          comp.threshold.setValueAtTime(-6, startAt);
-          comp.knee.setValueAtTime(6, startAt);
-          comp.ratio.setValueAtTime(12, startAt);
+          comp.threshold.setValueAtTime(-10, startAt);
+          comp.knee.setValueAtTime(12, startAt);
+          comp.ratio.setValueAtTime(8, startAt);
           comp.attack.setValueAtTime(0.003, startAt);
-          comp.release.setValueAtTime(0.1, startAt);
-          comp.connect(ctx.destination);
+          comp.release.setValueAtTime(0.12, startAt);
+          comp.connect(masterBoost);
         }
-        const dest = comp || ctx.destination;
+        const dest = comp || masterBoost;
 
-        CHIME_TONES.forEach((freq, idx) => {
-          const t = startAt + idx * CHIME_STEP_SEC;
-          const osc1 = ctx.createOscillator();
-          const osc2 = ctx.createOscillator();
-          const gain1 = ctx.createGain();
-          const gain2 = ctx.createGain();
-          const master = ctx.createGain();
+        const playSineLayer = (freq, start, dur, peak) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(peak, start + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+          osc.connect(gain);
+          gain.connect(dest);
+          osc.start(start);
+          osc.stop(start + dur + 0.015);
+        };
 
-          osc1.type = "square";
-          osc2.type = "sawtooth";
-          osc1.frequency.setValueAtTime(freq, t);
-          osc2.frequency.setValueAtTime(freq, t);
-          gain1.gain.setValueAtTime(0.65, t);
-          gain2.gain.setValueAtTime(0.45, t);
-
-          master.gain.setValueAtTime(0.001, t);
-          master.gain.linearRampToValueAtTime(1.0, t + 0.01);
-          master.gain.setValueAtTime(1.0, t + 0.125);
-          master.gain.linearRampToValueAtTime(0.001, t + CHIME_NOTE_SEC);
-
-          osc1.connect(gain1);
-          osc2.connect(gain2);
-          gain1.connect(master);
-          gain2.connect(master);
-          master.connect(dest);
-
-          osc1.start(t);
-          osc2.start(t);
-          osc1.stop(t + CHIME_NOTE_SEC + 0.01);
-          osc2.stop(t + CHIME_NOTE_SEC + 0.01);
+        CHIME_SEQUENCE.forEach((note) => {
+          const t = startAt + note.start;
+          playSineLayer(note.freq, t, note.dur, 0.85);
+          playSineLayer(note.freq * 2, t, note.dur * 0.55, 0.38);
+          playSineLayer(note.freq * 3, t, 0.055, 0.14);
         });
         audioUnlocked = true;
         played = true;
