@@ -91,13 +91,14 @@ if ("serviceWorker" in navigator) {
 }
 
 /* ---------- Zvukový signál (Web Audio API + HTML5 WAV fallback pre iOS) ---------- */
+const CHIME_TONES = [1567.98, 2093.0, 2637.02, 1567.98, 2093.0, 2637.02];
+const CHIME_STEP_SEC = 0.18;
+const CHIME_NOTE_SEC = 0.15;
+
 function buildChimeWavUrl() {
   if (chimeUrl) return chimeUrl;
-  const sampleRate = 22050;
-  const tones = [880, 1174.66, 880, 1318.51];
-  const stepSec = 0.16;
-  const noteSec = 0.14;
-  const totalSamples = Math.ceil(sampleRate * (tones.length * stepSec + 0.05));
+  const sampleRate = 44100;
+  const totalSamples = Math.ceil(sampleRate * (CHIME_TONES.length * CHIME_STEP_SEC + 0.06));
   const buf = new ArrayBuffer(44 + totalSamples * 2);
   const view = new DataView(buf);
   const writeStr = (off, s) => {
@@ -119,15 +120,20 @@ function buildChimeWavUrl() {
 
   for (let i = 0; i < totalSamples; i++) {
     const t = i / sampleRate;
-    const idx = Math.floor(t / stepSec);
+    const idx = Math.floor(t / CHIME_STEP_SEC);
     let sample = 0;
-    if (idx < tones.length) {
-      const localT = t - idx * stepSec;
-      if (localT < noteSec) {
-        const env = localT < 0.015 ? localT / 0.015 : Math.max(0, 1 - (localT - 0.015) / (noteSec - 0.015));
-        const freq = tones[idx];
-        const s = Math.sin(2 * Math.PI * freq * localT) + 0.35 * Math.sin(4 * Math.PI * freq * localT);
-        sample = s * env * 0.45;
+    if (idx < CHIME_TONES.length) {
+      const localT = t - idx * CHIME_STEP_SEC;
+      if (localT < CHIME_NOTE_SEC) {
+        const attack = localT < 0.01 ? localT / 0.01 : 1;
+        const release = localT > 0.125 ? Math.max(0, (CHIME_NOTE_SEC - localT) / (CHIME_NOTE_SEC - 0.125)) : 1;
+        const env = attack * release;
+        const freq = CHIME_TONES[idx];
+        const raw =
+          Math.sin(2 * Math.PI * freq * localT) +
+          0.55 * Math.sin(4 * Math.PI * freq * localT) +
+          0.35 * Math.sin(6 * Math.PI * freq * localT);
+        sample = Math.tanh(raw * 1.8) * env * 0.96;
       }
     }
     const clamped = Math.max(-1, Math.min(1, sample));
@@ -143,6 +149,7 @@ function ensureChimeAudio() {
     const el = new Audio(buildChimeWavUrl());
     el.preload = "auto";
     el.playsInline = true;
+    el.volume = 1.0;
     chimeAudio = el;
     return chimeAudio;
   } catch {
@@ -236,20 +243,47 @@ async function playBeep() {
       }
       if (ctx.state === "running") {
         const startAt = ctx.currentTime + 0.02;
-        const tones = [880, 1174.66, 880, 1318.51];
-        tones.forEach((freq, idx) => {
-          const t = startAt + idx * 0.16;
-          const osc = ctx.createOscillator();
-          const gain = ctx.createGain();
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(freq, t);
-          gain.gain.setValueAtTime(0.001, t);
-          gain.gain.exponentialRampToValueAtTime(0.32, t + 0.02);
-          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-          osc.connect(gain);
-          gain.connect(ctx.destination);
-          osc.start(t);
-          osc.stop(t + 0.15);
+        const comp = typeof ctx.createDynamicsCompressor === "function" ? ctx.createDynamicsCompressor() : null;
+        if (comp) {
+          comp.threshold.setValueAtTime(-6, startAt);
+          comp.knee.setValueAtTime(6, startAt);
+          comp.ratio.setValueAtTime(12, startAt);
+          comp.attack.setValueAtTime(0.003, startAt);
+          comp.release.setValueAtTime(0.1, startAt);
+          comp.connect(ctx.destination);
+        }
+        const dest = comp || ctx.destination;
+
+        CHIME_TONES.forEach((freq, idx) => {
+          const t = startAt + idx * CHIME_STEP_SEC;
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          const gain1 = ctx.createGain();
+          const gain2 = ctx.createGain();
+          const master = ctx.createGain();
+
+          osc1.type = "square";
+          osc2.type = "sawtooth";
+          osc1.frequency.setValueAtTime(freq, t);
+          osc2.frequency.setValueAtTime(freq, t);
+          gain1.gain.setValueAtTime(0.65, t);
+          gain2.gain.setValueAtTime(0.45, t);
+
+          master.gain.setValueAtTime(0.001, t);
+          master.gain.linearRampToValueAtTime(1.0, t + 0.01);
+          master.gain.setValueAtTime(1.0, t + 0.125);
+          master.gain.linearRampToValueAtTime(0.001, t + CHIME_NOTE_SEC);
+
+          osc1.connect(gain1);
+          osc2.connect(gain2);
+          gain1.connect(master);
+          gain2.connect(master);
+          master.connect(dest);
+
+          osc1.start(t);
+          osc2.start(t);
+          osc1.stop(t + CHIME_NOTE_SEC + 0.01);
+          osc2.stop(t + CHIME_NOTE_SEC + 0.01);
         });
         audioUnlocked = true;
         played = true;
@@ -2260,12 +2294,12 @@ function effectiveHoursForDate(ymd, dayIdx, todayYMD) {
 
 function getScheduleOrderState(nowDate = new Date()) {
   if (typeof HOURS === "undefined") {
-    return { open: true, reason: "open", cutoffTime: "", cutoffMinutes: 30, nextLabel: "" };
+    return { open: true, reason: "open", cutoffTime: "", cutoffMinutes: 15, nextLabel: "" };
   }
   const { day, min } = bratislavaNow(nowDate);
   const todayYMD = bratislavaTodayYMD(nowDate);
   const effToday = effectiveHoursForDate(todayYMD, day, todayYMD);
-  const cutoff = typeof ORDER_CUTOFF_MIN === "number" ? ORDER_CUTOFF_MIN : 30;
+  const cutoff = typeof ORDER_CUTOFF_MIN === "number" ? ORDER_CUTOFF_MIN : 15;
 
   if (effToday.open && effToday.close) {
     const openMin = toMin(effToday.open);

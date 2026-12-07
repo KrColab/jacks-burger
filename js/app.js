@@ -97,7 +97,7 @@
     const { day, min } = bratislavaNow(nowDate);
     const todayYMD = bratislavaTodayYMD(nowDate);
     const effToday = effectiveHoursForDate(todayYMD, day);
-    const cutoff = typeof ORDER_CUTOFF_MIN === "number" ? ORDER_CUTOFF_MIN : 30;
+    const cutoff = typeof ORDER_CUTOFF_MIN === "number" ? ORDER_CUTOFF_MIN : 15;
 
     if (effToday.open && effToday.close) {
       const openMin = toMin(effToday.open);

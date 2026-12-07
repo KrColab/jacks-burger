@@ -47,7 +47,7 @@ const SPECIAL_HOURS = [
 
 const SHOW_ALLERGENS = true; // true = zobraziť alergény na stránke, false = dočasne skryť
 const ORDER_TEST_MODE = false; // true = zobrazí v košíku oznam o testovacej prevádzke, false = skryť pri ostrom spustení
-const ORDER_CUTOFF_MIN = 30; // o koľko minút pred koncom otváracej doby sa automaticky vypnú online objednávky
+const ORDER_CUTOFF_MIN = 15; // o koľko minút pred koncom otváracej doby sa automaticky vypnú online objednávky
 
 const ALLERGEN_LIST = {
   1: "Obilniny obsahujúce lepok (pšenica, raž, jačmeň, ovos)",
