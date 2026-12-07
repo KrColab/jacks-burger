@@ -2,7 +2,7 @@
    Zákaznícky objednávkový systém (Firebase Spark: Anonymous Auth + Firestore)
    ===================================================================== */
 
-import { getFirebaseServices, ORDER_TIMEOUT_MS } from "./firebase-config.js?v=40";
+import { getFirebaseServices, ORDER_TIMEOUT_MS } from "./firebase-config.js?v=48";
 import { subscribePriceOverrides } from "./prices-sync.js?v=40";
 import {
   onAuthStateChanged,

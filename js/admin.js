@@ -2,7 +2,7 @@
    Admin Dashboard – živý príjem objednávok (Firebase Auth + Firestore)
    ===================================================================== */
 
-import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=40";
+import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=48";
 import { subscribePriceOverrides, buildPriceCatalog, ensurePriceCatalogSynced } from "./prices-sync.js?v=40";
 import {
   isWebBluetoothSupported,
@@ -14,7 +14,7 @@ import {
   disconnectPrinter,
   printOrderReceipt,
   printTestReceipt
-} from "./printer.js?v=43";
+} from "./printer.js?v=53";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -1900,15 +1900,17 @@ function renderOrders() {
         })
         .join("");
 
+      const telHref = String(o.phone || "").replace(/[^\d+]/g, "");
+      const isPickup = o.deliveryType === "pickup" || addrText === "Osobný odber";
       const metaParts = [
-        `<span class="horder__meta-item"><span class="horder__meta-lbl">Telefón:</span> ${esc(o.phone || "")}</span>`,
-        `<span class="horder__meta-item"><span class="horder__meta-lbl">Adresa:</span> ${esc(addrText)}</span>`
+        `<div class="horder__meta-item"><span class="horder__meta-lbl">Telefón</span><span class="horder__meta-val"><a href="tel:${esc(telHref)}">${esc(o.phone || "")}</a></span></div>`,
+        `<div class="horder__meta-item"><span class="horder__meta-lbl">Adresa</span><span class="horder__meta-val">${esc(addrText)}</span></div>`
       ];
       if (o.email) {
-        metaParts.push(`<span class="horder__meta-item"><span class="horder__meta-lbl">E-mail:</span> ${esc(o.email)}</span>`);
+        metaParts.push(`<div class="horder__meta-item"><span class="horder__meta-lbl">E-mail</span><span class="horder__meta-val"><a href="mailto:${esc(o.email)}">${esc(o.email)}</a></span></div>`);
       }
       if (o.estimatedMinutes) {
-        metaParts.push(`<span class="horder__meta-item"><span class="horder__meta-lbl">Čas doručenia:</span> ${o.estimatedMinutes} min</span>`);
+        metaParts.push(`<div class="horder__meta-item"><span class="horder__meta-lbl">${isPickup ? "Príprava" : "Doručenie"}</span><span class="horder__meta-val">${o.estimatedMinutes} min</span></div>`);
       }
 
       const delivSub =

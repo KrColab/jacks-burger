@@ -211,7 +211,8 @@ const MENU = {
           { name: "Kyslé uhorky", price: 1.0, desc: "50 g", for: ["burger"] },
           { name: "Avokádo", price: 1.0, desc: "30 g", for: ["burger"] },
           { name: "Ananás", price: 1.0, desc: "50 g", for: ["burger", "pizza"] },
-          { name: "Vajíčko", price: 1.0, desc: "1 ks", for: ["burger", "pizza"] }
+          { name: "Volské oko", price: 1.0, desc: "1 ks", for: ["burger"] },
+          { name: "Vajíčko", price: 1.0, desc: "1 ks", for: ["pizza"] }
         ]
       },
       {

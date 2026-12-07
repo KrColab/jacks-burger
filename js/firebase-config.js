@@ -59,6 +59,12 @@ export function getFirebaseServices() {
   const siteKey = String(RECAPTCHA_V3_SITE_KEY || "").trim();
   let appCheck = null;
   if (siteKey && !siteKey.includes("VLOZ_") && !siteKey.includes("YOUR_")) {
+    if (
+      typeof location !== "undefined" &&
+      (location.hostname === "localhost" || location.hostname === "127.0.0.1")
+    ) {
+      self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+    }
     appCheck = initializeAppCheck(app, {
       provider: new ReCaptchaEnterpriseProvider(siteKey),
       isTokenAutoRefreshEnabled: true
