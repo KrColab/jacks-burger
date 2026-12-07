@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=41">
+  <link rel="stylesheet" href="css/admin.css?v=42">
 </head>
 
 <body class="admin-body">
@@ -126,34 +126,48 @@
       <!-- História vybavených objednávok -->
       <section class="admin-sec" id="historySection">
         <div class="admin-sec__head admin-sec__head--wrap">
-          <h2 class="title title--sm" id="historyTitle">História objednávok</h2>
-          <div class="filter-pills" id="historyFilters" role="tablist" aria-label="Filter histórie">
-            <button type="button" class="filter-pill" data-filter="all" aria-selected="true">Všetky</button>
-            <button type="button" class="filter-pill" data-filter="completed" aria-selected="false">Dokončené</button>
-            <button type="button" class="filter-pill" data-filter="cancelled" aria-selected="false">Zrušené</button>
-            <button type="button" class="filter-pill" data-filter="rejected" aria-selected="false">Zamietnuté</button>
-            <button type="button" class="filter-pill" data-filter="expired" aria-selected="false">Vypršané</button>
+          <div class="history-head__left">
+            <h2 class="title title--sm" id="historyTitle">História objednávok</h2>
+            <span class="history-summary" id="historySummary"></span>
           </div>
+          <button type="button" class="btn btn--ghost btn--sm history-reset" id="historyResetFilters" hidden>Zrušiť filtre</button>
         </div>
-        <div class="filter-pills filter-pills--date" id="historyDateFilters" role="tablist" aria-label="Filter podľa obdobia">
-          <button type="button" class="filter-pill" data-date-filter="today" aria-selected="true">Dnes</button>
-          <button type="button" class="filter-pill" data-date-filter="yesterday" aria-selected="false">Včera</button>
-          <button type="button" class="filter-pill" data-date-filter="7d" aria-selected="false">7 dní</button>
-          <button type="button" class="filter-pill" data-date-filter="30d" aria-selected="false">30 dní</button>
-          <button type="button" class="filter-pill" data-date-filter="all" aria-selected="false">Všetky</button>
-        </div>
-        <div class="history-subfilters">
-          <div class="history-filter-group">
-            <span class="history-filter-group__label">Platba</span>
-            <div class="filter-pills" id="historyPaymentFilters" role="tablist" aria-label="Filter podľa platby">
+
+        <div class="hfilters-bar" role="region" aria-label="Filtre histórie objednávok">
+          <div class="hfilter" id="historyDateGroup">
+            <span class="hfilter__label">Obdobie</span>
+            <div class="fseg" id="historyDateFilters" role="tablist" aria-label="Filter podľa obdobia">
+              <button type="button" class="filter-pill" data-date-filter="today" aria-selected="true">Dnes</button>
+              <button type="button" class="filter-pill" data-date-filter="yesterday" aria-selected="false">Včera</button>
+              <button type="button" class="filter-pill" data-date-filter="7d" aria-selected="false">7 dní</button>
+              <button type="button" class="filter-pill" data-date-filter="30d" aria-selected="false">30 dní</button>
+              <button type="button" class="filter-pill" data-date-filter="all" aria-selected="false">Všetky</button>
+            </div>
+          </div>
+
+          <div class="hfilter">
+            <span class="hfilter__label">Stav</span>
+            <div class="fseg" id="historyFilters" role="tablist" aria-label="Filter histórie">
+              <button type="button" class="filter-pill" data-filter="all" aria-selected="true">Všetky</button>
+              <button type="button" class="filter-pill" data-filter="completed" aria-selected="false">Dokončené</button>
+              <button type="button" class="filter-pill" data-filter="cancelled" aria-selected="false">Zrušené</button>
+              <button type="button" class="filter-pill" data-filter="rejected" aria-selected="false">Zamietnuté</button>
+              <button type="button" class="filter-pill" data-filter="expired" aria-selected="false">Vypršané</button>
+            </div>
+          </div>
+
+          <div class="hfilter">
+            <span class="hfilter__label">Platba</span>
+            <div class="fseg" id="historyPaymentFilters" role="tablist" aria-label="Filter podľa platby">
               <button type="button" class="filter-pill" data-payment-filter="all" aria-selected="true">Všetky</button>
               <button type="button" class="filter-pill" data-payment-filter="cash" aria-selected="false">Hotovosť</button>
               <button type="button" class="filter-pill" data-payment-filter="card" aria-selected="false">Karta</button>
             </div>
           </div>
-          <div class="history-filter-group">
-            <span class="history-filter-group__label">Doručenie</span>
-            <div class="filter-pills" id="historyDeliveryFilters" role="tablist" aria-label="Filter podľa spôsobu doručenia">
+
+          <div class="hfilter">
+            <span class="hfilter__label">Doručenie</span>
+            <div class="fseg" id="historyDeliveryFilters" role="tablist" aria-label="Filter podľa spôsobu doručenia">
               <button type="button" class="filter-pill" data-delivery-filter="all" aria-selected="true">Všetky</button>
               <button type="button" class="filter-pill" data-delivery-filter="delivery" aria-selected="false">Donáška</button>
               <button type="button" class="filter-pill" data-delivery-filter="pickup" aria-selected="false">Osobný odber</button>
@@ -188,7 +202,7 @@
     </div>
   </div>
 
-  <!-- Okno pre úpravu prijatej objednávky (len vlastník) -->
+  <!-- Okno pre úpravu prijatej objednávky (majiteľ aj kuchyňa) -->
   <div class="cmodal cmodal--edit" id="adminEditModal" hidden role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
     <div class="cmodal__backdrop" data-edit-close></div>
     <div class="cmodal__panel cmodal__panel--edit">
@@ -295,8 +309,26 @@
     </div>
   </div>
 
+  <!-- Okno pôvodnej objednávky pred úpravou (len vlastník) -->
+  <div class="cmodal cmodal--edit" id="adminRevisionsModal" hidden role="dialog" aria-modal="true" aria-labelledby="revModalTitle">
+    <div class="cmodal__backdrop" data-rev-close></div>
+    <div class="cmodal__panel cmodal__panel--edit">
+      <div class="emodal__head">
+        <div>
+          <h3 class="cmodal__title" id="revModalTitle">Pôvodná objednávka pred úpravou</h3>
+          <p class="emodal__sub" id="revisionsOrderMeta"></p>
+        </div>
+        <button type="button" class="emodal__close" data-rev-close aria-label="Zavrieť">×</button>
+      </div>
+      <div id="revisionsBody" class="rev-body"></div>
+      <div class="cmodal__actions">
+        <button type="button" class="btn btn--ghost" data-rev-close>Zavrieť</button>
+      </div>
+    </div>
+  </div>
+
   <script src="js/data.js?v=27"></script>
-  <script type="module" src="js/admin.js?v=41"></script>
+  <script type="module" src="js/admin.js?v=42"></script>
 </body>
 
 </html>

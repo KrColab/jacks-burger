@@ -32,6 +32,7 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
+  writeBatch,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
@@ -661,7 +662,15 @@ function deleteOrder(id, triggerBtn) {
       try {
         if (busyOrderIds.has(id)) return;
         busyOrderIds.add(id);
-        await deleteDoc(doc(db, "orders", id));
+        const revsSnap = await getDocs(collection(db, "orders", id, "revisions"));
+        if (!revsSnap.empty) {
+          const batch = writeBatch(db);
+          revsSnap.forEach((revDoc) => batch.delete(revDoc.ref));
+          batch.delete(doc(db, "orders", id));
+          await batch.commit();
+        } else {
+          await deleteDoc(doc(db, "orders", id));
+        }
       } catch (err) {
         console.error("Chyba odstránenia objednávky:", err);
         if (triggerBtn) {
@@ -1042,8 +1051,128 @@ function closeEditModal() {
   document.body.style.overflow = "";
 }
 
-function openEditModal(orderId) {
+function isOperatorRole() {
+  return userRole === "admin" || userRole === "staff";
+}
+
+function buildPreEditRevision(orig) {
+  const rev = {
+    name: String(orig?.name || ""),
+    phone: String(orig?.phone || ""),
+    address: String(orig?.address || ""),
+    payment: String(orig?.payment || "Hotovosť"),
+    items: Array.isArray(orig?.items) ? orig.items : [],
+    total: Number(orig?.total || 0),
+    savedAt: serverTimestamp(),
+    editedBy: auth?.currentUser?.email || "",
+    editedByRole: userRole === "admin" ? "admin" : "staff"
+  };
+  const optionalKeys = [
+    "firstName", "lastName", "email", "deliveryType", "city",
+    "street", "houseNo", "floor", "note", "subtotal", "deliveryFee",
+    "estimatedMinutes", "estimatedAt"
+  ];
+  optionalKeys.forEach((k) => {
+    if (orig && orig[k] !== undefined) rev[k] = orig[k];
+  });
+  return rev;
+}
+
+function closeRevisionsModal() {
+  const modal = $("#adminRevisionsModal");
+  if (!modal || modal.hidden) return;
+  modal.hidden = true;
+  document.body.style.overflow = "";
+}
+
+async function openRevisionsModal(orderId) {
   if (!db || userRole !== "admin") return;
+  const order = allOrders.find((o) => o.id === orderId);
+  const modal = $("#adminRevisionsModal");
+  const metaEl = $("#revisionsOrderMeta");
+  const bodyEl = $("#revisionsBody");
+  if (!modal || !metaEl || !bodyEl) return;
+
+  metaEl.textContent = order
+    ? `${order.name || "Zákazník"} · ${fmtDateTime(order)}`
+    : `Objednávka #${orderId}`;
+  bodyEl.innerHTML = `<div class="empty-box" style="padding:18px">Načítavam pôvodnú objednávku…</div>`;
+  modal.hidden = false;
+  document.body.style.overflow = "hidden";
+
+  try {
+    const snap = await getDocs(collection(db, "orders", orderId, "revisions"));
+    const revs = snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.savedAt?.toMillis?.() ?? 0) - (b.savedAt?.toMillis?.() ?? 0));
+
+    if (!revs.length) {
+      bodyEl.innerHTML = `<div class="empty-box" style="padding:18px">Pre túto objednávku sa nenašla uložená história pred úpravou.</div>`;
+      return;
+    }
+
+    const firstTotal = Number(revs[0].total || 0);
+    const currTotal = Number(order?.total ?? firstTotal);
+    const delta = Number((currTotal - firstTotal).toFixed(2));
+    const deltaSign = delta > 0 ? `+${eur(delta)}` : delta < 0 ? `−${eur(Math.abs(delta))}` : "bez zmeny ceny";
+    const diffHtml = order
+      ? `<div class="rev-diff">
+           <span>Pôvodná suma: <strong>${eur(firstTotal)}</strong> → Aktuálna suma: <strong>${eur(currTotal)}</strong></span>
+           <span class="rev-diff__delta">${esc(deltaSign)}</span>
+         </div>`
+      : "";
+
+    const cardsHtml = revs
+      .map((r, idx) => {
+        const savedMs = r.savedAt?.toMillis?.();
+        const roleLabel = r.editedByRole === "staff" ? "Kuchyňa" : "Majiteľ";
+        const whoText = `Upravil: ${roleLabel}${r.editedBy ? ` (${r.editedBy})` : ""}${savedMs ? ` · ${fmtClock(savedMs)}` : ""}`;
+        const tagLabel = idx === 0 ? "Pôvodná objednávka zákazníka" : `Stav pred ${idx + 1}. úpravou`;
+        const isPickup = r.deliveryType === "pickup" || fmtAddress(r) === "Osobný odber";
+        const itemsHtml = (r.items || [])
+          .map((it) => {
+            const qty = Number(it.qty || 1);
+            const sGroups = sauceGroups(it);
+            const names = addonNames(it);
+            return `<li>
+              <div>
+                <span><b>${qty}×</b> ${esc(it.name || "")}</span>
+                ${sGroups.length ? `<div class="rev-card__sub">Omáčka: ${esc(sGroups.join(", "))}</div>` : ""}
+                ${names.length ? `<div class="rev-card__sub">+ ${names.map((n) => esc(n)).join(", + ")}</div>` : ""}
+              </div>
+              <span>${eur(Number(it.price || 0) * qty)}</span>
+            </li>`;
+          })
+          .join("");
+        return `
+          <article class="rev-card">
+            <div class="rev-card__head">
+              <span class="rev-card__tag">${esc(tagLabel)}</span>
+              <span class="rev-card__meta">${esc(whoText)}</span>
+            </div>
+            <div class="rev-card__info">
+              <div><strong>${esc(r.name || "")}</strong> · ${esc(r.phone || "")}</div>
+              <div>${isPickup ? "Osobný odber" : esc(fmtAddress(r))} · ${esc(r.payment || "Hotovosť")}</div>
+              ${r.note ? `<div>Poznámka: ${esc(r.note)}</div>` : ""}
+            </div>
+            <ul class="rev-card__items">${itemsHtml}</ul>
+            <div class="rev-card__tot">
+              <span>${typeof r.deliveryFee === "number" && !isPickup ? `Donáška ${r.deliveryFee === 0 ? "Zdarma" : eur(r.deliveryFee)} · Spolu` : "Spolu"}</span>
+              <strong>${eur(r.total || 0)}</strong>
+            </div>
+          </article>`;
+      })
+      .join("");
+
+    bodyEl.innerHTML = `${diffHtml}${cardsHtml}`;
+  } catch (err) {
+    console.error("Načítanie histórie úprav zlyhalo:", err);
+    bodyEl.innerHTML = `<div class="awarn" style="margin:0">Nepodarilo sa načítať pôvodnú objednávku. Skontrolujte Firestore pravidlá.</div>`;
+  }
+}
+
+function openEditModal(orderId) {
+  if (!db || !isOperatorRole()) return;
   const order = allOrders.find((o) => o.id === orderId && o.status === "accepted");
   if (!order) return;
 
@@ -1123,7 +1252,7 @@ function serializeSauceGroups(sauces) {
 
 async function saveEditedOrder(e) {
   e.preventDefault();
-  if (!db || userRole !== "admin" || !editState) return;
+  if (!db || !isOperatorRole() || !editState) return;
 
   const errEl = $("#editOrderError");
   errEl.hidden = true;
@@ -1230,7 +1359,11 @@ async function saveEditedOrder(e) {
   saveBtn.textContent = "Ukladám…";
 
   try {
-    await updateDoc(doc(db, "orders", editState.orderId), {
+    const orderRef = doc(db, "orders", editState.orderId);
+    const revRef = doc(collection(db, "orders", editState.orderId, "revisions"));
+    const batch = writeBatch(db);
+    batch.set(revRef, buildPreEditRevision(origOrder));
+    batch.update(orderRef, {
       name: `${firstName} ${lastName}`.slice(0, 80),
       firstName,
       lastName,
@@ -1249,8 +1382,11 @@ async function saveEditedOrder(e) {
       total,
       estimatedMinutes: eta,
       estimatedAt,
-      editedAt: serverTimestamp()
+      editedAt: serverTimestamp(),
+      editedByRole: userRole === "admin" ? "admin" : "staff",
+      lastRevisionId: revRef.id
     });
+    await batch.commit();
     closeEditModal();
   } catch (err) {
     console.error("Chyba uloženia úprav objednávky:", err);
@@ -1569,16 +1705,13 @@ function renderOrders() {
           const etaRem = fmtRemainingEta(o.estimatedAt, now);
           const editedAtMs = o.editedAt?.toMillis?.();
           const metaLine = `${fmtDateTime(o)}${editedAtMs ? ` · upravené ${fmtClock(editedAtMs)}` : ""}`;
-          const btnsHtml =
-            userRole === "admin"
-              ? `<div class="aorder__btns aorder__btns--admin-3">
+          const revBtnHtml =
+            userRole === "admin" && (o.editedAt || o.lastRevisionId)
+              ? `<div class="aorder__rev-row"><button type="button" class="horder__rev-btn" data-revisions-id="${esc(o.id)}">Pôvodná objednávka</button></div>`
+              : "";
+          const btnsHtml = `<div class="aorder__btns aorder__btns--admin-3">
                    <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
                    <button type="button" class="abtn abtn--edit" data-edit-id="${esc(o.id)}">Upraviť</button>
-                   <button type="button" class="abtn abtn--print" data-print-id="${esc(o.id)}">Vytlačiť</button>
-                   <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
-                 </div>`
-              : `<div class="aorder__btns aorder__btns--staff">
-                   <button type="button" class="abtn abtn--accept" data-complete-id="${esc(o.id)}">Dokončiť</button>
                    <button type="button" class="abtn abtn--print" data-print-id="${esc(o.id)}">Vytlačiť</button>
                    <button type="button" class="abtn abtn--reject" data-cancel-id="${esc(o.id)}">Zrušiť</button>
                  </div>`;
@@ -1597,12 +1730,32 @@ function renderOrders() {
               </div>
 
               ${orderBodyHTML(o)}
+              ${revBtnHtml}
 
               ${btnsHtml}
             </article>`;
         })
         .join("");
     }
+  }
+
+  const historySummaryEl = $("#historySummary");
+  if (historySummaryEl) {
+    const totalCompletedSum = history
+      .filter((o) => o.status === "completed")
+      .reduce((sum, o) => sum + Number(o.total || 0), 0);
+    historySummaryEl.textContent = `${fmtOrderCount(history.length)}${
+      totalCompletedSum > 0 ? ` · dokončené ${eur(totalCompletedSum)}` : ""
+    }`;
+  }
+  const resetFiltersBtn = $("#historyResetFilters");
+  if (resetFiltersBtn) {
+    const hasCustomFilter =
+      historyFilter !== "all" ||
+      (userRole === "admin" && historyDateFilter !== "today") ||
+      historyPaymentFilter !== "all" ||
+      historyDeliveryFilter !== "all";
+    resetFiltersBtn.hidden = !hasCustomFilter;
   }
 
   const historyEl = $("#historyList");
@@ -1630,13 +1783,14 @@ function renderOrders() {
       const addrText = fmtAddress(o);
       const completedAtMs = o.completedAt?.toMillis?.();
       const cancelledAtMs = o.cancelledAt?.toMillis?.();
+      const editedAtMs = o.editedAt?.toMillis?.();
       const timeInfo = `${fmtDateTime(o)}${
         completedAtMs
           ? ` · dokončené ${fmtClock(completedAtMs)}`
           : cancelledAtMs
             ? ` · zrušené ${fmtClock(cancelledAtMs)}`
             : ""
-      }`;
+      }${editedAtMs ? ` · upravené ${fmtClock(editedAtMs)}` : ""}`;
       const itemsHtml = (o.items || [])
         .map((it) => {
           const sGroups = sauceGroups(it);
@@ -1673,10 +1827,16 @@ function renderOrders() {
           ? `<span class="horder__price-sub">vrátane donášky ${eur(o.deliveryFee)}</span>`
           : "";
 
-      const deleteBtnHtml =
-        userRole === "admin"
-          ? `<div class="horder__foot"><button type="button" class="horder__del" data-delete-id="${esc(o.id)}">Odstrániť z histórie</button></div>`
-          : "";
+      const hasRevisions = Boolean(o.editedAt || o.lastRevisionId);
+      const editedBadgeHtml = hasRevisions ? `<span class="hbadge hbadge--edited">Upravené</span>` : "";
+      const footBtns = [];
+      if (userRole === "admin" && hasRevisions) {
+        footBtns.push(`<button type="button" class="horder__rev-btn" data-revisions-id="${esc(o.id)}">Pôvodná objednávka</button>`);
+      }
+      if (userRole === "admin") {
+        footBtns.push(`<button type="button" class="horder__del" data-delete-id="${esc(o.id)}">Odstrániť z histórie</button>`);
+      }
+      const deleteBtnHtml = footBtns.length ? `<div class="horder__foot">${footBtns.join("")}</div>` : "";
 
       return `
         <article class="horder horder--${esc(st)}">
@@ -1685,6 +1845,7 @@ function renderOrders() {
               <strong class="horder__name">${esc(o.name || "Zákazník")}</strong>
               <span class="hbadge hbadge--${esc(st)}">${esc(statusLabels[st] || st)}</span>
               ${paymentBadgeHTML(o.payment, true)}
+              ${editedBadgeHtml}
             </div>
             <div class="horder__head-right">
               <span class="horder__time">${esc(timeInfo)}</span>
@@ -1995,7 +2156,7 @@ function applyRoleUI() {
   const pricesCard = $("#adminPricesCard");
   const roleBadge = $("#roleBadge");
   const histTitle = $("#historyTitle");
-  const dateFilters = $("#historyDateFilters");
+  const dateFilters = $("#historyDateGroup");
   if (ctrl) ctrl.hidden = userRole !== "admin";
   if (pricesCard) pricesCard.hidden = userRole !== "admin";
   if (dateFilters) dateFilters.hidden = userRole !== "admin";
@@ -2367,6 +2528,11 @@ $("#acceptedList").addEventListener("click", (e) => {
     openEditModal(editBtn.dataset.editId);
     return;
   }
+  const revBtn = e.target.closest("[data-revisions-id]");
+  if (revBtn) {
+    openRevisionsModal(revBtn.dataset.revisionsId);
+    return;
+  }
   const printBtn = e.target.closest("[data-print-id]");
   if (printBtn) {
     reprintOrder(printBtn.dataset.printId, printBtn);
@@ -2501,6 +2667,11 @@ $("#adminEditModal").addEventListener("change", (e) => {
 $("#editOrderForm").addEventListener("submit", saveEditedOrder);
 
 $("#historyList").addEventListener("click", (e) => {
+  const revBtn = e.target.closest("[data-revisions-id]");
+  if (revBtn) {
+    openRevisionsModal(revBtn.dataset.revisionsId);
+    return;
+  }
   const delBtn = e.target.closest("[data-delete-id]");
   if (delBtn) deleteOrder(delBtn.dataset.deleteId, delBtn);
 });
@@ -2545,6 +2716,31 @@ $("#historyDeliveryFilters").addEventListener("click", (e) => {
   renderOrders();
 });
 
+$("#historyResetFilters").addEventListener("click", () => {
+  historyFilter = "all";
+  historyDateFilter = "today";
+  historyPaymentFilter = "all";
+  historyDeliveryFilter = "all";
+  [
+    ["#historyFilters", "[data-filter]", "all"],
+    ["#historyDateFilters", "[data-date-filter]", "today"],
+    ["#historyPaymentFilters", "[data-payment-filter]", "all"],
+    ["#historyDeliveryFilters", "[data-delivery-filter]", "all"]
+  ].forEach(([groupSel, attrSel, defVal]) => {
+    const group = $(groupSel);
+    if (!group) return;
+    group.querySelectorAll(attrSel).forEach((el) => {
+      const val = el.dataset.filter ?? el.dataset.dateFilter ?? el.dataset.paymentFilter ?? el.dataset.deliveryFilter;
+      el.setAttribute("aria-selected", String(val === defVal));
+    });
+  });
+  renderOrders();
+});
+
+$("#adminRevisionsModal").addEventListener("click", (e) => {
+  if (e.target.closest("[data-rev-close]")) closeRevisionsModal();
+});
+
 $("#adminConfirmModal").addEventListener("click", (e) => {
   if (e.target.closest("[data-confirm-close]")) closeConfirmModal();
 });
@@ -2557,6 +2753,10 @@ $("#confirmOkBtn").addEventListener("click", async () => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (!$("#adminRevisionsModal").hidden) {
+      closeRevisionsModal();
+      return;
+    }
     if (!$("#adminEditModal").hidden) {
       closeEditModal();
       return;

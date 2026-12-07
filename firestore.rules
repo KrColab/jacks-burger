@@ -226,6 +226,34 @@ service cloud.firestore {
         && getAfter(/databases/$(database)/documents/orders/$(d.orderId)).data.expiresAt == d.expiresAt;
     }
 
+    function validOrderRevision(orderId, revId, d) {
+      let orig = get(/databases/$(database)/documents/orders/$(orderId)).data;
+      let next = getAfter(/databases/$(database)/documents/orders/$(orderId)).data;
+      return d.keys().hasOnly([
+          'name', 'firstName', 'lastName', 'phone', 'email',
+          'deliveryType', 'address', 'city', 'street', 'houseNo', 'floor',
+          'note', 'payment', 'items', 'subtotal', 'deliveryFee', 'total',
+          'estimatedMinutes', 'estimatedAt', 'savedAt', 'editedBy', 'editedByRole'
+        ])
+        && orig.status == 'accepted'
+        && next.lastRevisionId == revId
+        && d.savedAt == request.time
+        && d.editedBy == request.auth.token.email
+        && d.editedByRole == (isAdmin() ? 'admin' : 'staff')
+        && d.name == orig.name
+        && d.phone == orig.phone
+        && d.address == orig.address
+        && d.payment == orig.payment
+        && d.items == orig.items
+        && d.total == orig.total
+        && (!('subtotal' in orig) || d.subtotal == orig.subtotal)
+        && (!('deliveryFee' in orig) || d.deliveryFee == orig.deliveryFee)
+        && (!('note' in orig) || d.note == orig.note)
+        && (!('deliveryType' in orig) || d.deliveryType == orig.deliveryType)
+        && (!('city' in orig) || d.city == orig.city)
+        && (!('estimatedMinutes' in orig) || d.estimatedMinutes == orig.estimatedMinutes);
+    }
+
     match /orders/{orderId} {
       // Čítať smie zákazník vlastnú objednávku, prihlásený majiteľ (admin) alebo kuchyňa (len dnešné)
       allow read: if request.auth != null && (
@@ -243,6 +271,7 @@ service cloud.firestore {
       // Status smie meniť majiteľ aj kuchyňa (isOperator):
       // 1) z 'pending' na 'accepted' / 'rejected' / 'expired'
       // 2) z 'accepted' na 'completed' po dokončení alebo 'cancelled' po zrušení
+      // 3) úprava prijatej objednávky s povinným uložením pôvodného stavu do /revisions (čitateľné len pre admina)
       allow update: if isOperator() && (
         (resource.data.status == 'pending'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt', 'estimatedMinutes', 'estimatedAt'])
@@ -260,14 +289,14 @@ service cloud.firestore {
           && request.resource.data.status == 'cancelled'
           && request.resource.data.cancelledAt == request.time)
         ||
-        (isAdmin()
+        (isOperator()
           && resource.data.status == 'accepted'
           && request.resource.data.status == 'accepted'
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'firstName', 'lastName', 'phone', 'email',
             'deliveryType', 'address', 'city', 'street', 'houseNo', 'floor',
             'note', 'payment', 'items', 'subtotal', 'deliveryFee', 'total',
-            'estimatedMinutes', 'estimatedAt', 'editedAt'
+            'estimatedMinutes', 'estimatedAt', 'editedAt', 'editedByRole', 'lastRevisionId'
           ])
           && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
           && (!('firstName' in request.resource.data) || (request.resource.data.firstName is string && request.resource.data.firstName.size() >= 2 && request.resource.data.firstName.size() <= 40))
@@ -288,11 +317,26 @@ service cloud.firestore {
           && request.resource.data.total is number && request.resource.data.total > 0 && request.resource.data.total <= 2050
           && (!('estimatedMinutes' in request.resource.data) || (request.resource.data.estimatedMinutes is number && request.resource.data.estimatedMinutes >= 30 && request.resource.data.estimatedMinutes <= 240))
           && (!('estimatedAt' in request.resource.data) || request.resource.data.estimatedAt is number)
+          && request.resource.data.editedByRole == (isAdmin() ? 'admin' : 'staff')
+          && request.resource.data.lastRevisionId is string
+          && request.resource.data.lastRevisionId.size() >= 1
+          && request.resource.data.lastRevisionId.size() <= 128
+          && existsAfter(/databases/$(database)/documents/orders/$(orderId)/revisions/$(request.resource.data.lastRevisionId))
           && request.resource.data.editedAt == request.time)
       );
 
       // Natrvalo odstrániť z histórie smie iba majiteľ (admin)
       allow delete: if isAdmin();
+
+      // Pôvodné snímky objednávky pred úpravou – kuchyňa aj admin ich musia pri úprave uložiť, číta ich iba admin
+      match /revisions/{revId} {
+        allow read: if isAdmin();
+        allow create: if isOperator()
+          && exists(/databases/$(database)/documents/orders/$(orderId))
+          && validOrderRevision(orderId, revId, request.resource.data);
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
     }
 
     // Globálny prepínač online objednávok (Auto / Zapnuté / Vypnuté z admin panela)
