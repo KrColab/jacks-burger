@@ -1471,6 +1471,36 @@
   cursor: pointer;
 }
 .epill:hover { border-color: var(--red); color: #FCA5A5; }
+.epill--qty {
+  padding: 2px 4px;
+  gap: 5px;
+  cursor: default;
+}
+.epill--qty:hover { border-color: rgba(234, 179, 8, .45); color: var(--gold-soft); }
+.epill--qty b { color: #fff; }
+.epill__step,
+.epicker__step {
+  width: 19px;
+  height: 19px;
+  border-radius: 9999px;
+  border: 1px solid rgba(234, 179, 8, .4);
+  background: var(--canvas);
+  color: var(--text);
+  font: 700 12px/1 var(--font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+.epill__step:hover:not(:disabled),
+.epicker__step:hover:not(:disabled) {
+  background: var(--flame);
+  border-color: var(--flame);
+  color: #fff;
+}
+.epill__step:disabled,
+.epicker__step:disabled { opacity: .35; cursor: not-allowed; }
 .epill-toggle {
   padding: 3px 9px;
   border-radius: 9999px;
@@ -1522,6 +1552,16 @@
 .epicker__chip[aria-pressed="true"] {
   border-color: var(--flame);
   background: rgba(249, 115, 22, .18);
+  color: #fff;
+}
+.epicker__chip--qty {
+  padding: 2px 4px 2px 9px;
+  cursor: default;
+}
+.epicker__qty {
+  min-width: 16px;
+  text-align: center;
+  font-weight: 700;
   color: #fff;
 }
 

@@ -21,12 +21,14 @@ service cloud.firestore {
     }
 
     function addonVal(a, m) {
+      let q = a is map && 'qty' in a ? a.qty : 1;
       return a is map
         && a.name is string
         && a.name in m
         && a.price is number
         && math.abs(a.price - m[a.name]) < 0.01
-        ? a.price
+        && q is int && q >= 1 && q <= 3
+        ? a.price * q
         : -999999.0;
     }
 

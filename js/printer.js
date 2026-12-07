@@ -277,8 +277,13 @@ function resolveSauceGroups(it) {
 function resolveAddonNames(it) {
   if (!Array.isArray(it?.addons) || !it.addons.length) return [];
   return it.addons
-    .map((a) => (typeof a === "string" ? a : a?.name || ""))
-    .map((s) => String(s).trim())
+    .map((a) => {
+      if (typeof a === "string") return String(a).trim();
+      const name = String(a?.name || "").trim();
+      if (!name) return "";
+      const q = Math.max(1, Math.round(Number(a?.qty || 1)) || 1);
+      return q > 1 ? `${q}x ${name}` : name;
+    })
     .filter(Boolean);
 }
 

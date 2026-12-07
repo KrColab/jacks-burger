@@ -537,28 +537,47 @@
 .cart-addon-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 6px;
+  padding: 2px 4px;
   border-radius: 9999px;
   border: 1px solid rgba(234, 179, 8, .4);
   background: rgba(234, 179, 8, .1);
   color: var(--gold-soft);
   font: 600 11.5px/15px var(--font);
+}
+
+.cart-addon-pill__txt {
+  padding: 1px 2px;
+}
+
+.cart-addon-pill__txt b {
+  color: #fff;
+}
+
+.cart-addon-pill__step {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  border: 1px solid rgba(234, 179, 8, .35);
+  background: var(--canvas);
+  color: var(--text);
+  font: 700 13px/1 var(--font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
+  padding: 0;
 }
 
-.cart-addon-pill span {
-  color: var(--muted);
-  font-size: 13px;
+.cart-addon-pill__step:hover:not(:disabled) {
+  border-color: var(--flame);
+  color: #fff;
+  background: var(--flame);
 }
 
-.cart-addon-pill:hover {
-  border-color: var(--red);
-  color: #FCA5A5;
-}
-
-.cart-addon-pill:hover span {
-  color: #FCA5A5;
+.cart-addon-pill__step:disabled {
+  opacity: .35;
+  cursor: not-allowed;
 }
 
 .cart-addon-btn {
@@ -635,6 +654,51 @@
 
 .addon-chip[aria-pressed="true"] small {
   color: var(--gold);
+}
+
+.addon-chip--qty {
+  padding: 3px 5px 3px 10px;
+  cursor: default;
+  gap: 5px;
+}
+
+.addon-chip__lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.addon-chip__step {
+  width: 22px;
+  height: 22px;
+  border-radius: 9999px;
+  border: 1px solid rgba(234, 179, 8, .45);
+  background: var(--canvas);
+  color: var(--text);
+  font: 700 13px/1 var(--font);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.addon-chip__step:hover:not(:disabled) {
+  background: var(--flame);
+  border-color: var(--flame);
+  color: #fff;
+}
+
+.addon-chip__step:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.addon-chip__qty {
+  min-width: 18px;
+  text-align: center;
+  font: 700 12px/1 var(--font);
+  color: #fff;
 }
 
 .addon-assign {

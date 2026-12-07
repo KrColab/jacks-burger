@@ -14,7 +14,7 @@ import {
   disconnectPrinter,
   printOrderReceipt,
   printTestReceipt
-} from "./printer.js?v=37";
+} from "./printer.js?v=43";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -44,6 +44,7 @@ const esc = (s) =>
 const { configured, auth, db } = getFirebaseServices();
 
 const ALARM_INTERVAL_MS = 4000;
+const MAX_ADDON_QTY = 3;
 const DEFAULT_PAUSED_MESSAGE =
   "Online objednávky sú momentálne pozastavené. Objednajte prosím telefonicky na 0951 473 213.";
 
@@ -412,11 +413,22 @@ function paymentBadgeHTML(payment, compact = false) {
   return `<span class="${cls}">${isCard ? "Karta (terminál)" : "Hotovosť"}</span>`;
 }
 
+function normAddonQty(q) {
+  const n = Math.round(Number(q));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(MAX_ADDON_QTY, n);
+}
+
 function addonNames(it) {
   if (!Array.isArray(it?.addons) || !it.addons.length) return [];
   return it.addons
-    .map((a) => (typeof a === "string" ? a : a?.name || ""))
-    .map((s) => String(s).trim())
+    .map((a) => {
+      if (typeof a === "string") return String(a).trim();
+      const name = String(a?.name || "").trim();
+      if (!name) return "";
+      const q = Math.max(1, Math.round(Number(a?.qty || 1)) || 1);
+      return q > 1 ? `${q}× ${name}` : name;
+    })
     .filter(Boolean);
 }
 
@@ -842,7 +854,7 @@ function buildAddItemCatalog() {
 }
 
 function calcEditItemUnitPrice(it) {
-  const addonsSum = (it.addons || []).reduce((s, a) => s + Number(a.price || 0), 0);
+  const addonsSum = (it.addons || []).reduce((s, a) => s + Number(a.price || 0) * normAddonQty(a?.qty), 0);
   return Number((Number(it.basePrice || 0) + Number(it.deposit || 0) + addonsSum).toFixed(2));
 }
 
@@ -953,7 +965,7 @@ function syncEditAddressVisibility() {
 function editAddonPickerHTML(it, idx) {
   const groups = getAddonGroups(it.cat);
   if (!groups.length) return "";
-  const activeNames = new Set((it.addons || []).map((a) => a.name));
+  const qtyMap = new Map((it.addons || []).map((a) => [a.name, normAddonQty(a.qty)]));
   return `<div class="epicker">
     ${groups
       .map(
@@ -961,10 +973,18 @@ function editAddonPickerHTML(it, idx) {
           <div class="epicker__grp-lbl">${esc(g.name)}</div>
           <div class="epicker__chips">
             ${g.items
-              .map(
-                (a) =>
-                  `<button type="button" class="epicker__chip" aria-pressed="${activeNames.has(a.name)}" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}">${esc(a.name)} (+${eur(a.price)})</button>`
-              )
+              .map((a) => {
+                const q = qtyMap.get(a.name) || 0;
+                if (q === 0) {
+                  return `<button type="button" class="epicker__chip" aria-pressed="false" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}" data-epick-delta="1">${esc(a.name)} (+${eur(a.price)})</button>`;
+                }
+                return `<span class="epicker__chip epicker__chip--qty" aria-pressed="true">
+                  <span>${esc(a.name)} (+${eur(a.price)})</span>
+                  <button type="button" class="epicker__step" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}" data-epick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
+                  <span class="epicker__qty">${q}×</span>
+                  <button type="button" class="epicker__step" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}" data-epick-delta="1" aria-label="Pridať ${esc(a.name)}" ${q >= MAX_ADDON_QTY ? "disabled" : ""}>+</button>
+                </span>`;
+              })
               .join("")}
           </div>
         </div>`
@@ -1007,10 +1027,14 @@ function renderEditItems() {
       const addonsHTML = isCustomizableItem(it)
         ? `<div class="eitem__addons">
              ${(it.addons || [])
-               .map(
-                 (a) =>
-                   `<button type="button" class="epill" data-erm-addon-idx="${idx}" data-erm-addon-name="${esc(a.name)}">+ ${esc(a.name)} (+${eur(a.price)}) ×</button>`
-               )
+               .map((a) => {
+                 const q = normAddonQty(a.qty);
+                 return `<span class="epill epill--qty">
+                   <button type="button" class="epill__step" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}" data-epick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
+                   <span>${q > 1 ? `<b>${q}×</b> ` : "+ "}${esc(a.name)} (+${eur(Number(a.price) * q)})</span>
+                   <button type="button" class="epill__step" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}" data-epick-delta="1" aria-label="Pridať ${esc(a.name)}" ${q >= MAX_ADDON_QTY ? "disabled" : ""}>+</button>
+                 </span>`;
+               })
                .join("")}
              <button type="button" class="epill-toggle" data-etoggle-picker="${idx}" aria-expanded="${editState.openPickerIdx === idx}">+ Prílohy</button>
            </div>
@@ -1182,11 +1206,15 @@ function openEditModal(orderId) {
     const variant = it.variant || (/\(Menu\)$/.test(it.name || "") ? "menu" : "");
     const addons = Array.isArray(it.addons)
       ? it.addons
-          .map((a) => (typeof a === "string" ? { name: a, price: 0 } : { name: String(a.name || ""), price: Number(a.price || 0) }))
+          .map((a) =>
+            typeof a === "string"
+              ? { name: a, price: 0, qty: 1 }
+              : { name: String(a.name || ""), price: Number(a.price || 0), qty: normAddonQty(a.qty) }
+          )
           .filter((a) => a.name)
       : [];
     const deposit = Number(it.deposit !== undefined ? it.deposit : detectMenuDeposit(it.name)) || 0;
-    const addonsSum = addons.reduce((s, a) => s + a.price, 0);
+    const addonsSum = addons.reduce((s, a) => s + a.price * a.qty, 0);
     const basePrice = Math.max(0, Number((Number(it.price || 0) - addonsSum - deposit).toFixed(2)));
     const item = {
       name: String(it.name || ""),
@@ -1334,7 +1362,12 @@ async function saveEditedOrder(e) {
       ...(sauceSummary ? { sauce: sauceSummary } : {}),
       ...(saucesList.length ? { sauces: saucesList } : {}),
       ...(Array.isArray(it.addons) && it.addons.length
-        ? { addons: it.addons.map((a) => ({ name: a.name, price: Number(a.price) })) }
+        ? {
+            addons: it.addons.map((a) => {
+              const q = normAddonQty(a.qty);
+              return { name: a.name, price: Number(a.price), ...(q > 1 ? { qty: q } : {}) };
+            })
+          }
         : {})
     };
   });
@@ -1460,11 +1493,16 @@ function verifyOrderPricing(o) {
       } else {
         rawAddons.forEach((a) => {
           const aName = String(a?.name || "");
+          const rawQty = a?.qty === undefined ? 1 : Number(a.qty);
+          const q = Number.isInteger(rawQty) && rawQty >= 1 ? rawQty : 1;
           if (!Object.prototype.hasOwnProperty.call(amap, aName)) {
             reasons.push(`${name}: neznáma príloha (${aName})`);
           } else {
+            if (!Number.isInteger(rawQty) || rawQty < 1 || rawQty > MAX_ADDON_QTY) {
+              reasons.push(`${name} (${aName}): nepovolený počet prílohy (${a?.qty})`);
+            }
             const expectedA = Number(amap[aName]);
-            addonsSum += expectedA;
+            addonsSum += expectedA * q;
             if (Math.abs(Number(a?.price || 0) - expectedA) > 0.01) {
               reasons.push(`${name} (+ ${aName}): zmenená cena prílohy`);
             }
@@ -2596,10 +2634,19 @@ $("#adminEditModal").addEventListener("click", (e) => {
     if (!it) return;
     const name = pickBtn.dataset.epickName;
     const price = Number(pickBtn.dataset.epickPrice);
+    const delta = Number(pickBtn.dataset.epickDelta || 1);
     if (!Array.isArray(it.addons)) it.addons = [];
     const existsIdx = it.addons.findIndex((a) => a.name === name);
-    if (existsIdx >= 0) it.addons.splice(existsIdx, 1);
-    else it.addons.push({ name, price });
+    if (existsIdx >= 0) {
+      const nextQty = normAddonQty(it.addons[existsIdx].qty) + delta;
+      if (nextQty <= 0) {
+        it.addons.splice(existsIdx, 1);
+      } else {
+        it.addons[existsIdx].qty = Math.min(MAX_ADDON_QTY, nextQty);
+      }
+    } else if (delta > 0) {
+      it.addons.push({ name, price, qty: 1 });
+    }
     renderEditItems();
     updateEditSummary(false);
     return;

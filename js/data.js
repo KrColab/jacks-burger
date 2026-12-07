@@ -62,7 +62,7 @@ const ALLERGEN_LIST = {
   10: "Horčica",
   11: "Sezamové semená",
   12: "Oxid siričitý a siričitany",
-  13: "Lupina",
+  13: "Vlčí bôb",
   14: "Mäkkýše"
 };
 const ALLERGEN_NOTE =
@@ -85,7 +85,8 @@ const MENU = {
       "Majonéza",
       "Brusnicová",
       "Chilli",
-      "Sweet chilli"
+      "Sweet chilli",
+      "Bez omáčky"
     ],
     items: [
       { name: "Tennessee", price: 9.5, tag: "Vegetariánsky", al: [1, 3, 7, 10, 11], desc: "Domáca žemľa, domáca BBQ omáčka, poľníček, 120 g grilovaný hermelín, brusnicová omáčka, volské oko, rukola, majonéza" },

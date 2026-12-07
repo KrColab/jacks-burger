@@ -23,6 +23,7 @@ const CART_KEY = "jacks_cart_v1";
 const CUSTOMER_KEY = "jacks_customer_v1";
 const MAX_MEALS = 20;
 const MAX_ADDONS_PER_ITEM = 8;
+const MAX_ADDON_QTY = 3;
 const MAX_ORDER_LINES = 15;
 // Tajny nazov temy v ntfy.sh (nahrad TVOJ_TAJNY_NAZOV_TEMY vlastnym tajnym retazcom)
 const NTFY_ENDPOINT = "https://ntfy.sh/jacks-burger-obj-95f02k";
@@ -111,8 +112,24 @@ function detectDeposit(name) {
   return Number(item?.deposit || 0);
 }
 
+function normAddonQty(q) {
+  const n = Math.round(Number(q));
+  if (!Number.isFinite(n) || n < 1) return 1;
+  return Math.min(MAX_ADDON_QTY, n);
+}
+
+function addonsTotalCount(addons) {
+  return (addons || []).reduce((sum, a) => sum + normAddonQty(a?.qty), 0);
+}
+
+function formatAddonLabel(a) {
+  const q = normAddonQty(a?.qty);
+  const name = String(a?.name || "");
+  return q > 1 ? `${q}× ${name}` : name;
+}
+
 function calcItemPrice(basePrice, addons, deposit = 0) {
-  const extra = (addons || []).reduce((sum, a) => sum + Number(a.price || 0), 0);
+  const extra = (addons || []).reduce((sum, a) => sum + Number(a.price || 0) * normAddonQty(a?.qty), 0);
   return Number((Number(basePrice || 0) + Number(deposit || 0) + extra).toFixed(2));
 }
 
@@ -120,7 +137,7 @@ function normalizeCart(raw) {
   if (!Array.isArray(raw)) return [];
   return raw.map((it) => {
     const addons = Array.isArray(it.addons)
-      ? it.addons.map((a) => ({ name: String(a.name), price: Number(a.price) }))
+      ? it.addons.map((a) => ({ name: String(a.name), price: Number(a.price), qty: normAddonQty(a.qty) }))
       : [];
     const basePrice = Number(it.basePrice !== undefined ? it.basePrice : it.price || 0);
     const cat = it.cat || detectCat(it.name);
@@ -184,7 +201,7 @@ function formatSauceGroups(sauces) {
 
 function cloneAddonsList(list) {
   return Array.isArray(list)
-    ? list.map((a) => ({ name: String(a.name), price: Number(a.price) }))
+    ? list.map((a) => ({ name: String(a.name), price: Number(a.price), qty: normAddonQty(a.qty) }))
     : [];
 }
 
@@ -223,7 +240,7 @@ function calcItemTotal(it) {
 
 function addonsSignature(addons) {
   return (addons || [])
-    .map((a) => `${a.name}:${Number(a.price).toFixed(2)}`)
+    .map((a) => `${a.name}:${Number(a.price).toFixed(2)}:${normAddonQty(a.qty)}`)
     .sort()
     .join("|");
 }
@@ -390,8 +407,9 @@ function refreshCartPricesFromMenu() {
           }
           seen.add(aName);
           const expectedAddonPrice = addonMap.get(aName);
-          if (expectedAddonPrice !== Number(a.price)) changed = true;
-          out.push({ name: aName, price: expectedAddonPrice });
+          const expectedQty = normAddonQty(a?.qty);
+          if (expectedAddonPrice !== Number(a.price) || expectedQty !== Number(a?.qty || 1)) changed = true;
+          out.push({ name: aName, price: expectedAddonPrice, qty: expectedQty });
         });
         return out;
       });
@@ -605,34 +623,48 @@ function addAddonToItem(cartIdx, unitIdx, addonName, addonPrice) {
   it.unitAddons = normalizeItemUnitAddons(it, it.qty);
   const slot = it.unitAddons[unitIdx];
   if (!slot) return false;
-  if (slot.some((a) => a.name === addonName)) return false;
-  if (slot.length >= MAX_ADDONS_PER_ITEM) {
-    showToast(`Na jedno jedlo je možné pridať maximálne ${MAX_ADDONS_PER_ITEM} príloh.`);
-    return "limit";
+  const existing = slot.find((a) => a.name === addonName);
+  let nextQty = 1;
+  if (existing) {
+    const currQty = normAddonQty(existing.qty);
+    if (currQty >= MAX_ADDON_QTY) {
+      showToast(`Na jedno jedlo je možné pridať maximálne ${MAX_ADDON_QTY}× ${addonName}.`);
+      return "max_qty";
+    }
+    nextQty = currQty + 1;
+    existing.qty = nextQty;
+    existing.price = Number(addonPrice);
+  } else {
+    if (slot.length >= MAX_ADDONS_PER_ITEM) {
+      showToast(`Na jedno jedlo je možné pridať maximálne ${MAX_ADDONS_PER_ITEM} druhov príloh.`);
+      return "limit";
+    }
+    slot.push({ name: addonName, price: Number(addonPrice), qty: 1 });
   }
-  slot.push({ name: addonName, price: Number(addonPrice) });
   it.addons = it.unitAddons[0] || [];
   it.price = calcItemPrice(it.basePrice, it.addons, it.deposit || 0);
   saveJSON(CART_KEY, cart);
   renderCart();
-  return true;
+  return nextQty;
 }
 
-function toggleAddonOnItem(cartIdx, unitIdx, addonName, addonPrice) {
+function changeAddonQty(cartIdx, unitIdx, addonName, addonPrice, delta) {
+  if (delta > 0) {
+    addAddonToItem(cartIdx, unitIdx, addonName, addonPrice);
+    return;
+  }
   const it = cart[cartIdx];
   if (!it || !isCustomizable(it)) return;
   it.unitAddons = normalizeItemUnitAddons(it, it.qty);
   const slot = it.unitAddons[unitIdx];
   if (!slot) return;
   const existsIdx = slot.findIndex((a) => a.name === addonName);
-  if (existsIdx >= 0) {
+  if (existsIdx < 0) return;
+  const nextQty = normAddonQty(slot[existsIdx].qty) - 1;
+  if (nextQty <= 0) {
     slot.splice(existsIdx, 1);
   } else {
-    if (slot.length >= MAX_ADDONS_PER_ITEM) {
-      showToast(`Na jedno jedlo je možné pridať maximálne ${MAX_ADDONS_PER_ITEM} príloh.`);
-      return;
-    }
-    slot.push({ name: addonName, price: Number(addonPrice) });
+    slot[existsIdx].qty = nextQty;
   }
   it.addons = it.unitAddons[0] || [];
   it.price = calcItemPrice(it.basePrice, it.addons, it.deposit || 0);
@@ -702,11 +734,24 @@ function removeItem(idx) {
   renderCart();
 }
 
+function renderAddonPillsHTML(addons, idx, unitIdx) {
+  return (addons || [])
+    .map((a) => {
+      const q = normAddonQty(a.qty);
+      return `<span class="cart-addon-pill">
+        <button type="button" class="cart-addon-pill__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
+        <span class="cart-addon-pill__txt">${q > 1 ? `<b>${q}×</b> ` : "+ "}${esc(a.name)} (+${eur(a.price * q)})</span>
+        <button type="button" class="cart-addon-pill__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="1" aria-label="Pridať ${esc(a.name)}" ${q >= MAX_ADDON_QTY ? "disabled" : ""}>+</button>
+      </span>`;
+    })
+    .join("");
+}
+
 function addonPickerHTML(it, idx, unitIdx = 0) {
   const groups = getAddonGroups(it.cat);
   if (!groups.length) return "";
   const unitList = normalizeItemUnitAddons(it, it.qty);
-  const selectedNames = new Set((unitList[unitIdx] || []).map((a) => a.name));
+  const qtyMap = new Map((unitList[unitIdx] || []).map((a) => [a.name, normAddonQty(a.qty)]));
   return `
     <div class="addon-picker" role="region" aria-label="Výber príloh k položke ${esc(it.name)}">
       ${groups
@@ -717,11 +762,19 @@ function addonPickerHTML(it, idx, unitIdx = 0) {
             <div class="addon-group__chips">
               ${g.items
             .map((a) => {
-              const active = selectedNames.has(a.name);
-              return `<button type="button" class="addon-chip" aria-pressed="${active}" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}">
+              const q = qtyMap.get(a.name) || 0;
+              if (q === 0) {
+                return `<button type="button" class="addon-chip" aria-pressed="false" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="1">
                     <span>${esc(a.name)}</span>
                     <small>+${eur(a.price)}</small>
                   </button>`;
+              }
+              return `<span class="addon-chip addon-chip--qty" aria-pressed="true">
+                  <span class="addon-chip__lbl">${esc(a.name)} <small>+${eur(a.price)}</small></span>
+                  <button type="button" class="addon-chip__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
+                  <span class="addon-chip__qty">${q}×</span>
+                  <button type="button" class="addon-chip__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="1" aria-label="Pridať ${esc(a.name)}" ${q >= MAX_ADDON_QTY ? "disabled" : ""}>+</button>
+                </span>`;
             })
             .join("")}
             </div>
@@ -769,10 +822,13 @@ function renderCart() {
           <div class="addon-assign__btns">
             ${targets
           .map(({ it, idx, unit, addons }) => {
-            const already = (addons || []).some((a) => a.name === pendingAssignAddon.name);
+            const existing = (addons || []).find((a) => a.name === pendingAssignAddon.name);
+            const q = existing ? normAddonQty(existing.qty) : 0;
+            const maxed = q >= MAX_ADDON_QTY;
             const numLabel = it.qty > 1 ? ` (${unit + 1}. ${unitWord(it)})` : "";
-            return `<button type="button" class="addon-assign__btn" data-assign-idx="${idx}" data-assign-unit="${unit}" ${already ? "disabled" : ""}>
-                  ${esc(it.name)}${numLabel}${already ? " (už pridané)" : ""}
+            const stateNote = maxed ? ` (max ${MAX_ADDON_QTY}×)` : q > 0 ? ` (${q}×)` : "";
+            return `<button type="button" class="addon-assign__btn" data-assign-idx="${idx}" data-assign-unit="${unit}" ${maxed ? "disabled" : ""}>
+                  ${esc(it.name)}${numLabel}${stateNote}
                 </button>`;
           })
           .join("")}
@@ -807,12 +863,8 @@ function renderCart() {
                 const uPrice = calcItemPrice(it.basePrice, uAddons, it.deposit || 0);
                 const uSauce = itemSauces[uIdx] || "";
                 const unitKey = `${idx}:${uIdx}`;
-                const chipsHTML = uAddons
-                  .map(
-                    (a) =>
-                      `<button type="button" class="cart-addon-pill" data-rm-addon-idx="${idx}" data-rm-addon-unit="${uIdx}" data-rm-addon-name="${esc(a.name)}" aria-label="Odobrať prílohu ${esc(a.name)}">+ ${esc(a.name)} (+${eur(a.price)}) <span>×</span></button>`
-                  )
-                  .join("");
+                const chipsHTML = renderAddonPillsHTML(uAddons, idx, uIdx);
+                const addonCount = addonsTotalCount(uAddons);
                 const sauceRowHTML = isMenu
                   ? `<div class="cart-unit__sauce">
                        <label class="cart-sauce__lbl cart-sauce__lbl--num" for="cartSauce-${idx}-${uIdx}">Omáčka *</label>
@@ -834,7 +886,7 @@ function renderCart() {
                   <div class="cart-unit__extras">
                     ${chipsHTML ? `<div class="cart-addons">${chipsHTML}</div>` : ""}
                     <button type="button" class="cart-addon-btn" data-toggle-addons="${idx}" data-toggle-unit="${uIdx}" aria-expanded="${openAddonKey === unitKey}">
-                      ${uAddons.length ? `Prílohy (${uAddons.length})` : "+ Prílohy"}
+                      ${addonCount ? `Prílohy (${addonCount})` : "+ Prílohy"}
                     </button>
                   </div>
                   ${unitPickerHTML}
@@ -850,18 +902,14 @@ function renderCart() {
 
           const addons = unitAddons[0] || [];
           const unitKey = `${idx}:0`;
-          const addonChips = addons
-            .map(
-              (a) =>
-                `<button type="button" class="cart-addon-pill" data-rm-addon-idx="${idx}" data-rm-addon-unit="0" data-rm-addon-name="${esc(a.name)}" aria-label="Odobrať prílohu ${esc(a.name)}">+ ${esc(a.name)} (+${eur(a.price)}) <span>×</span></button>`
-            )
-            .join("");
+          const addonChips = renderAddonPillsHTML(addons, idx, 0);
+          const addonCount = addonsTotalCount(addons);
 
           const extrasHTML = customizable
             ? `<div class="cart-row__extras">
                  ${addonChips ? `<div class="cart-addons">${addonChips}</div>` : ""}
                  <button type="button" class="cart-addon-btn" data-toggle-addons="${idx}" data-toggle-unit="0" aria-expanded="${openAddonKey === unitKey}">
-                   ${addons.length ? `Prílohy (${addons.length})` : "+ Prílohy"}
+                   ${addonCount ? `Prílohy (${addonCount})` : "+ Prílohy"}
                  </button>
                </div>`
             : "";
@@ -1167,7 +1215,7 @@ function renderMyOrders() {
             : "";
           const addonsHtml =
             Array.isArray(it.addons) && it.addons.length
-              ? `<div class="my-order__addons">+ ${it.addons.map((a) => esc(a.name)).join(", + ")}</div>`
+              ? `<div class="my-order__addons">+ ${it.addons.map((a) => esc(formatAddonLabel(a))).join(", + ")}</div>`
               : "";
           const depositHtml =
             Number(it.deposit) > 0
@@ -1425,7 +1473,12 @@ async function submitOrder(e) {
           ...(sauceSummary ? { sauce: sauceSummary } : {}),
           ...(saucesList.length ? { sauces: saucesList } : {}),
           ...(unitAddons.length
-            ? { addons: unitAddons.map((a) => ({ name: a.name, price: Number(a.price) })) }
+            ? {
+                addons: unitAddons.map((a) => {
+                  const q = normAddonQty(a.qty);
+                  return { name: a.name, price: Number(a.price), ...(q > 1 ? { qty: q } : {}) };
+                })
+              }
             : {})
         });
         return;
@@ -1455,7 +1508,12 @@ async function submitOrder(e) {
           ...(sauceSummary ? { sauce: sauceSummary } : {}),
           ...(g.sauces.length ? { sauces: g.sauces } : {}),
           ...(g.addons.length
-            ? { addons: g.addons.map((a) => ({ name: a.name, price: Number(a.price) })) }
+            ? {
+                addons: g.addons.map((a) => {
+                  const q = normAddonQty(a.qty);
+                  return { name: a.name, price: Number(a.price), ...(q > 1 ? { qty: q } : {}) };
+                })
+              }
             : {})
         });
       });
@@ -1591,11 +1649,9 @@ function bindEvents() {
 
     if (targets.length === 1) {
       const { it, idx, unit } = targets[0];
-      const added = addAddonToItem(idx, unit, addonName, addonPrice);
-      if (added === true) {
-        showToast(`Pridané k ${it.name}: + ${addonName}`);
-      } else if (added === false) {
-        showToast(`${addonName} už máte na ${it.name}`);
+      const addedQty = addAddonToItem(idx, unit, addonName, addonPrice);
+      if (typeof addedQty === "number") {
+        showToast(addedQty > 1 ? `Pridané k ${it.name}: ${addedQty}× ${addonName}` : `Pridané k ${it.name}: + ${addonName}`);
       }
       return;
     }
@@ -1630,11 +1686,12 @@ function bindEvents() {
     }
     const pickBtn = e.target.closest("[data-pick-idx]");
     if (pickBtn) {
-      toggleAddonOnItem(
+      changeAddonQty(
         Number(pickBtn.dataset.pickIdx),
         Number(pickBtn.dataset.pickUnit || 0),
         pickBtn.dataset.pickName,
-        Number(pickBtn.dataset.pickPrice)
+        Number(pickBtn.dataset.pickPrice),
+        Number(pickBtn.dataset.pickDelta || 1)
       );
       return;
     }
