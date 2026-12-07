@@ -69,6 +69,8 @@ let chimeUrl = null;
 let audioUnlocked = false;
 let historyFilter = "all";
 let historyDateFilter = "today";
+let historyPaymentFilter = "all";
+let historyDeliveryFilter = "all";
 let pendingConfirmAction = null;
 let editState = null;
 
@@ -1488,7 +1490,17 @@ function renderOrders() {
   const history = allOrders
     .filter((o) => o.status !== "pending" && o.status !== "accepted")
     .filter((o) => historyFilter === "all" || o.status === historyFilter)
-    .filter((o) => userRole === "staff" || matchesDateFilter(o, historyDateFilter));
+    .filter((o) => userRole === "staff" || matchesDateFilter(o, historyDateFilter))
+    .filter((o) =>
+      historyPaymentFilter === "all" ||
+      (/kart|termin/i.test(o.payment || "") ? historyPaymentFilter === "card" : historyPaymentFilter === "cash")
+    )
+    .filter((o) =>
+      historyDeliveryFilter === "all" ||
+      ((o.deliveryType === "pickup" || fmtAddress(o) === "Osobný odber")
+        ? historyDeliveryFilter === "pickup"
+        : historyDeliveryFilter === "delivery")
+    );
 
   const countEl = $("#pendingCount");
   countEl.textContent = String(pending.length);
@@ -2508,6 +2520,26 @@ $("#historyDateFilters").addEventListener("click", (e) => {
   if (!pill) return;
   historyDateFilter = pill.dataset.dateFilter;
   $("#historyDateFilters").querySelectorAll(".filter-pill").forEach((el) => {
+    el.setAttribute("aria-selected", String(el === pill));
+  });
+  renderOrders();
+});
+
+$("#historyPaymentFilters").addEventListener("click", (e) => {
+  const pill = e.target.closest("[data-payment-filter]");
+  if (!pill) return;
+  historyPaymentFilter = pill.dataset.paymentFilter;
+  $("#historyPaymentFilters").querySelectorAll(".filter-pill").forEach((el) => {
+    el.setAttribute("aria-selected", String(el === pill));
+  });
+  renderOrders();
+});
+
+$("#historyDeliveryFilters").addEventListener("click", (e) => {
+  const pill = e.target.closest("[data-delivery-filter]");
+  if (!pill) return;
+  historyDeliveryFilter = pill.dataset.deliveryFilter;
+  $("#historyDeliveryFilters").querySelectorAll(".filter-pill").forEach((el) => {
     el.setAttribute("aria-selected", String(el === pill));
   });
   renderOrders();

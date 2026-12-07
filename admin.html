@@ -19,7 +19,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
     rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/admin.css?v=40">
+  <link rel="stylesheet" href="css/admin.css?v=41">
 </head>
 
 <body class="admin-body">
@@ -141,6 +141,24 @@
           <button type="button" class="filter-pill" data-date-filter="7d" aria-selected="false">7 dní</button>
           <button type="button" class="filter-pill" data-date-filter="30d" aria-selected="false">30 dní</button>
           <button type="button" class="filter-pill" data-date-filter="all" aria-selected="false">Všetky</button>
+        </div>
+        <div class="history-subfilters">
+          <div class="history-filter-group">
+            <span class="history-filter-group__label">Platba</span>
+            <div class="filter-pills" id="historyPaymentFilters" role="tablist" aria-label="Filter podľa platby">
+              <button type="button" class="filter-pill" data-payment-filter="all" aria-selected="true">Všetky</button>
+              <button type="button" class="filter-pill" data-payment-filter="cash" aria-selected="false">Hotovosť</button>
+              <button type="button" class="filter-pill" data-payment-filter="card" aria-selected="false">Karta</button>
+            </div>
+          </div>
+          <div class="history-filter-group">
+            <span class="history-filter-group__label">Doručenie</span>
+            <div class="filter-pills" id="historyDeliveryFilters" role="tablist" aria-label="Filter podľa spôsobu doručenia">
+              <button type="button" class="filter-pill" data-delivery-filter="all" aria-selected="true">Všetky</button>
+              <button type="button" class="filter-pill" data-delivery-filter="delivery" aria-selected="false">Donáška</button>
+              <button type="button" class="filter-pill" data-delivery-filter="pickup" aria-selected="false">Osobný odber</button>
+            </div>
+          </div>
         </div>
         <div class="history-list" id="historyList"></div>
       </section>
@@ -278,7 +296,7 @@
   </div>
 
   <script src="js/data.js?v=27"></script>
-  <script type="module" src="js/admin.js?v=40"></script>
+  <script type="module" src="js/admin.js?v=41"></script>
 </body>
 
 </html>
