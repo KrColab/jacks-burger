@@ -734,14 +734,20 @@ function removeItem(idx) {
   renderCart();
 }
 
-function renderAddonPillsHTML(addons, idx, unitIdx) {
+function renderAddonPillsHTML(addons, idx, unitIdx, isPickerOpen = false) {
   return (addons || [])
     .map((a) => {
       const q = normAddonQty(a.qty);
-      return `<span class="cart-addon-pill">
-        <button type="button" class="cart-addon-pill__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
-        <span class="cart-addon-pill__txt">${q > 1 ? `<b>${q}×</b> ` : "+ "}${esc(a.name)} (+${eur(a.price * q)})</span>
-        <button type="button" class="cart-addon-pill__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="1" aria-label="Pridať ${esc(a.name)}" ${q >= MAX_ADDON_QTY ? "disabled" : ""}>+</button>
+      if (isPickerOpen) {
+        return `<span class="cart-addon-pill cart-addon-pill--locked">
+          <span class="addon-chip__lbl">${q > 1 ? `<b>${q}×</b> ` : "+ "}${esc(a.name)} <small>+${eur(a.price * q)}</small></span>
+        </span>`;
+      }
+      return `<span class="addon-chip addon-chip--qty cart-addon-pill" aria-pressed="true">
+        <span class="addon-chip__lbl">${esc(a.name)} <small>+${eur(a.price * q)}</small></span>
+        <button type="button" class="addon-chip__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
+        <span class="addon-chip__qty">${q}×</span>
+        <button type="button" class="addon-chip__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="1" aria-label="Pridať ${esc(a.name)}" ${q >= MAX_ADDON_QTY ? "disabled" : ""}>+</button>
       </span>`;
     })
     .join("");
@@ -863,7 +869,7 @@ function renderCart() {
                 const uPrice = calcItemPrice(it.basePrice, uAddons, it.deposit || 0);
                 const uSauce = itemSauces[uIdx] || "";
                 const unitKey = `${idx}:${uIdx}`;
-                const chipsHTML = renderAddonPillsHTML(uAddons, idx, uIdx);
+                const chipsHTML = renderAddonPillsHTML(uAddons, idx, uIdx, openAddonKey === unitKey);
                 const addonCount = addonsTotalCount(uAddons);
                 const sauceRowHTML = isMenu
                   ? `<div class="cart-unit__sauce">
@@ -902,7 +908,7 @@ function renderCart() {
 
           const addons = unitAddons[0] || [];
           const unitKey = `${idx}:0`;
-          const addonChips = renderAddonPillsHTML(addons, idx, 0);
+          const addonChips = renderAddonPillsHTML(addons, idx, 0, openAddonKey === unitKey);
           const addonCount = addonsTotalCount(addons);
 
           const extrasHTML = customizable
