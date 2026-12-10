@@ -1436,13 +1436,6 @@ async function submitOrder(e) {
     }
   }
 
-  if (!form.consent || !form.consent.checked) {
-    errEl.textContent = "Potvrďte prosím oboznámenie s obchodnými a reklamačnými informáciami a ochranou osobných údajov.";
-    errEl.hidden = false;
-    if (form.consent) form.consent.focus();
-    return;
-  }
-
   const name = `${firstName} ${lastName}`;
   const address =
     deliveryType === "pickup"
@@ -1605,7 +1598,6 @@ async function submitOrder(e) {
     pendingAssignAddon = null;
     saveJSON(CART_KEY, cart);
     form.note.value = "";
-    if (form.consent) form.consent.checked = false;
     renderCart();
     closeModal("cartModal");
     openModal("ordersModal");

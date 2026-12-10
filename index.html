@@ -18,13 +18,8 @@
     content="Domáce burgre, pizza 36 cm a donáška po prvé dvere. Objednávky: 0951 473 213.">
   <meta property="og:image" content="https://jacksburger.sk/assets/og.jpg">
   <meta property="og:locale" content="sk_SK">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600;700&display=swap"
-    rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=16">
-  <link rel="stylesheet" href="css/order.css?v=53">
+  <link rel="stylesheet" href="css/style.css?v=17">
+  <link rel="stylesheet" href="css/order.css?v=54">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -316,10 +311,22 @@
           </div>
         </div>
         <div class="map-wrap">
-          <div class="map">
-            <iframe title="Mapa – Jack´s Burger, Mlynská 1798, Vranov nad Topľou" loading="lazy"
-              referrerpolicy="no-referrer-when-downgrade"
-              src="https://www.google.com/maps?q=48.9014081,21.6679398&amp;hl=sk&amp;z=17&amp;output=embed"></iframe>
+          <div class="map" id="mapBox"
+            data-map-src="https://www.google.com/maps?q=48.9014081,21.6679398&amp;hl=sk&amp;z=17&amp;output=embed"
+            data-map-title="Mapa – Jack´s Burger, Mlynská 1798, Vranov nad Topľou">
+            <div class="map-placeholder">
+              <span class="map-placeholder__pin" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z" />
+                  <circle cx="12" cy="9.5" r="2.5" />
+                </svg>
+              </span>
+              <strong class="map-placeholder__title">Jack´s Burger · Mlynská 1798</strong>
+              <span class="map-placeholder__addr">093 01 Vranov nad Topľou</span>
+              <button type="button" class="btn btn--primary btn--sm" id="loadMapBtn">Načítať interaktívnu mapu Google</button>
+              <p class="map-placeholder__note">Kliknutím sa načíta mapa zo služby Google Maps (spoločnosti Google sa odošle vaša IP adresa).</p>
+            </div>
           </div>
           <div class="map-actions">
             <a class="btn btn--ghost btn--sm" href="https://maps.app.goo.gl/MjakGe7zEdUzv8dU7" target="_blank"
@@ -413,10 +420,10 @@
             <circle cx="17.2" cy="6.8" r=".9" fill="currentColor" stroke="none" />
           </svg></a>
       </div>
-      <p>Prevádzka: Jack´s Burger, Mlynská 1798, Vranov nad Topľou, 093 01 · +421 951 473 213</p>
+      <p>Prevádzka: Jack´s Burger, Mlynská 1798, Vranov nad Topľou, 093 01 · +421 951 473 213 · jacksburgerdelivery@gmail.com</p>
       <p class="small">Obchodné meno: Jack´s Burger Delivery s. r. o. · Sídlo: Čičava 105, 093 01 Čičava<br>
         IČO: 53048652 · DIČ: 2121237932 · IČ DPH: SK2121237932<br>
-        Zapísaná v obchodnom registri, oddiel: Sro, vložka číslo: 40167/P, deň zápisu: 22.04.2020</p>
+        Zapísaná v Obchodnom registri Okresného súdu Prešov, oddiel: Sro, vložka číslo: 40167/P, deň zápisu: 22.04.2020</p>
       <p class="small">© <span id="year"></span> Jack´s Burger Delivery s. r. o. · Alkohol nepredávame osobám mladším
         ako
         18 rokov.</p>
@@ -620,12 +627,9 @@
             <span>Zapamätať si doručovacie údaje v prehliadači pre ďalšiu objednávku</span>
           </label>
           <div class="owarn" id="orderFormError" hidden role="alert"></div>
-          <label class="oform__consent" for="orderConsent">
-            <input id="orderConsent" name="consent" type="checkbox" required>
-            <span>Odoslaním objednávky potvrdzujem, že som sa oboznámil s <a href="#obchodne-info"
-                data-open-legal="obchodne-info">Obchodnými a reklamačnými informáciami</a> a <a href="#gdpr-info"
-                data-open-legal="gdpr-info">Ochranou osobných údajov</a>.</span>
-          </label>
+          <p class="oform__legal-note">Odoslaním objednávky potvrdzujete, že ste sa oboznámili s <a href="#obchodne-info"
+              data-open-legal="obchodne-info">Obchodnými a reklamačnými informáciami</a> a <a href="#gdpr-info"
+              data-open-legal="gdpr-info">Ochranou osobných údajov</a> (spracúvanie na účel plnenia zmluvy).</p>
           <button type="submit" class="btn btn--primary oform__submit" id="orderSubmitBtn">Objednávka s povinnosťou
             platby</button>
         </form>
@@ -653,8 +657,8 @@
   <div class="order-toast" id="orderToast" role="status" aria-live="polite" hidden></div>
 
   <script src="js/data.js?v=53"></script>
-  <script src="js/app.js?v=45"></script>
-  <script type="module" src="js/order.js?v=53"></script>
+  <script src="js/app.js?v=46"></script>
+  <script type="module" src="js/order.js?v=54"></script>
 </body>
 
 </html>

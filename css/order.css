@@ -971,9 +971,17 @@
   cursor: pointer;
 }
 
-.oform__consent a {
+.oform__consent a,
+.oform__legal-note a {
   color: var(--gold);
   text-decoration: underline;
+}
+
+.oform__legal-note {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--muted);
 }
 
 .oform__submit {

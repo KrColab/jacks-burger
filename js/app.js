@@ -402,6 +402,23 @@
     });
   }
 
+  /* ---------- Načítanie Google mapy až po kliknutí (GDPR) ---------- */
+  function bindMapLoader() {
+    const box = $("#mapBox");
+    const btn = $("#loadMapBtn");
+    if (!box || !btn) return;
+    btn.addEventListener("click", () => {
+      const src = box.dataset.mapSrc;
+      if (!src) return;
+      const iframe = document.createElement("iframe");
+      iframe.title = box.dataset.mapTitle || "Mapa";
+      iframe.loading = "eager";
+      iframe.referrerPolicy = "no-referrer-when-downgrade";
+      iframe.src = src;
+      box.replaceChildren(iframe);
+    });
+  }
+
   /* ---------- Init ---------- */
   window.JACKS_HOURS = { getOnlineOrderWindow };
   renderNotice();
@@ -411,6 +428,7 @@
   bindTabs();
   bindNav();
   bindNavPicker();
+  bindMapLoader();
   renderZones();
   renderHours();
   renderStatus();
