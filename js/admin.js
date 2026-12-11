@@ -2311,16 +2311,21 @@ function renderScheduleSpecialList() {
     .map((sp, idx) => {
       const isCustom = Boolean(sp.open && sp.close);
       return `<div class="sched-sp-row" data-sp-idx="${idx}">
+        <div class="sched-sp-row__head">
+          <span class="sched-sp-row__num">Výnimka ${idx + 1}</span>
+          <button type="button" class="sched-sp-row__del" data-sp-del="${idx}" aria-label="Odstrániť výnimku">×</button>
+        </div>
+        <div class="sched-sp-row__dates">
+          <label class="efield">
+            <span>Od *</span>
+            <input type="date" data-sp-field="from" value="${esc(sp.from || "")}">
+          </label>
+          <label class="efield">
+            <span>Do</span>
+            <input type="date" data-sp-field="to" value="${esc(sp.to || sp.from || "")}">
+          </label>
+        </div>
         <label class="efield">
-          <span>Od *</span>
-          <input type="date" data-sp-field="from" value="${esc(sp.from || "")}">
-        </label>
-        <label class="efield">
-          <span>Do</span>
-          <input type="date" data-sp-field="to" value="${esc(sp.to || sp.from || "")}">
-        </label>
-        <button type="button" class="sched-sp-row__del" data-sp-del="${idx}" aria-label="Odstrániť výnimku">×</button>
-        <label class="efield efield--mode" style="grid-column: 1 / span 2;">
           <span>Režim</span>
           <select data-sp-mode="${idx}">
             <option value="closed"${!isCustom ? " selected" : ""}>Zatvorené / Voľno</option>
@@ -2337,7 +2342,7 @@ function renderScheduleSpecialList() {
             <input type="time" data-sp-field="close" value="${esc(sp.close || "20:00")}">
           </label>
         </div>
-        <label class="efield sched-sp-row__note">
+        <label class="efield">
           <span>Poznámka (voliteľné)</span>
           <input type="text" data-sp-field="note" maxlength="80" value="${esc(sp.note || "")}" placeholder="Napr. Sviatok / Dovolenka">
         </label>
@@ -2356,18 +2361,27 @@ function renderScheduleHoursList() {
     const closeVal = h.close || "20:45";
     const orderCloseVal = h.orderClose || closeVal;
     return `<div class="sched-day${!isOpen ? " is-closed" : ""}" data-day-idx="${dayIdx}">
-      <span class="sched-day__name">${esc(h.day)}</span>
-      <label class="sched-day__toggle">
-        <input type="checkbox" data-day-open="${dayIdx}"${isOpen ? " checked" : ""}>
-        <span>${isOpen ? "Otvorené" : "Zatvorené"}</span>
-      </label>
-      <input type="time" data-day-time="open" data-day-target="${dayIdx}" value="${esc(openVal)}"${!isOpen ? " disabled" : ""} aria-label="Otvorenie ${esc(h.day)}">
-      <span class="sched-day__sep">–</span>
-      <input type="time" data-day-time="close" data-day-target="${dayIdx}" value="${esc(closeVal)}"${!isOpen ? " disabled" : ""} aria-label="Zatvorenie ${esc(h.day)}">
-      <label class="sched-day__cutoff">
-        <span>Online do</span>
-        <input type="time" data-day-time="orderClose" data-day-target="${dayIdx}" value="${esc(orderCloseVal)}"${!isOpen ? " disabled" : ""} aria-label="Online objednávky do ${esc(h.day)}">
-      </label>
+      <div class="sched-day__head">
+        <span class="sched-day__name">${esc(h.day)}</span>
+        <label class="sched-day__toggle">
+          <input type="checkbox" data-day-open="${dayIdx}"${isOpen ? " checked" : ""}>
+          <span>${isOpen ? "Otvorené" : "Zatvorené"}</span>
+        </label>
+      </div>
+      <div class="sched-day__times">
+        <label class="sched-day__field">
+          <span>Otvorenie</span>
+          <input type="time" data-day-time="open" data-day-target="${dayIdx}" value="${esc(openVal)}"${!isOpen ? " disabled" : ""} aria-label="Otvorenie ${esc(h.day)}">
+        </label>
+        <label class="sched-day__field">
+          <span>Zatvorenie</span>
+          <input type="time" data-day-time="close" data-day-target="${dayIdx}" value="${esc(closeVal)}"${!isOpen ? " disabled" : ""} aria-label="Zatvorenie ${esc(h.day)}">
+        </label>
+        <label class="sched-day__field sched-day__field--cutoff">
+          <span>Online do</span>
+          <input type="time" data-day-time="orderClose" data-day-target="${dayIdx}" value="${esc(orderCloseVal)}"${!isOpen ? " disabled" : ""} aria-label="Online objednávky do ${esc(h.day)}">
+        </label>
+      </div>
     </div>`;
   }).join("");
 }
