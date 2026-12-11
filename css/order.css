@@ -35,6 +35,11 @@
   color: var(--on-flame);
 }
 
+.cart-btn__count {
+  background: rgba(15, 15, 17, .85);
+  color: #fff;
+}
+
 .nav-badge[hidden] {
   display: none;
 }
@@ -44,17 +49,16 @@
   flex: none;
   gap: 7px;
   padding: 9px 14px;
+  font-size: 14px;
 }
 
 .cart-btn.has-items {
-  border-color: rgba(249, 115, 22, .65);
-  color: var(--text);
-  box-shadow: var(--glow);
+  box-shadow: 0 0 28px rgba(249, 115, 22, .5);
 }
 
 .cart-btn__count[data-zero="true"] {
-  background: var(--elevated);
-  color: var(--muted);
+  background: rgba(15, 15, 17, .22);
+  color: inherit;
 }
 
 /* ---------- Karty menu: tlačidlá Pridať do košíka ---------- */
@@ -185,6 +189,10 @@ dialog.omodal::backdrop {
   text-transform: uppercase;
   letter-spacing: .02em;
   color: var(--text);
+}
+
+.omodal__title:focus {
+  outline: none;
 }
 
 .omodal__head-actions {
@@ -1287,6 +1295,11 @@ dialog.omodal::backdrop {
   color: var(--flame);
   font: 700 13px/18px var(--font);
   cursor: pointer;
+}
+
+.stickybar__cart {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- Responzívne úpravy ---------- */

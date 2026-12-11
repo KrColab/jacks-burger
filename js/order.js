@@ -799,6 +799,19 @@ function renderCart() {
   countEl.dataset.zero = count === 0 ? "true" : "false";
   cartBtn.classList.toggle("has-items", count > 0);
 
+  const barCartBtn = $("#barCartBtn");
+  const barCallBtn = $("#barCallBtn");
+  if (barCartBtn && barCallBtn) {
+    if (count > 0) {
+      barCartBtn.textContent = `Košík (${count} ks · ${eur(cartTotal())})`;
+      barCartBtn.hidden = false;
+      barCallBtn.hidden = true;
+    } else {
+      barCartBtn.hidden = true;
+      barCallBtn.hidden = false;
+    }
+  }
+
   const listEl = $("#cartItems");
   const summaryEl = $("#cartSummary");
   const formEl = $("#orderForm");
@@ -1105,6 +1118,8 @@ function openModal(id) {
   if (id === "cartModal") renderCart();
   if (id === "ordersModal") renderMyOrders();
   if (!modal.open) modal.showModal();
+  const heading = modal.querySelector(".omodal__title[tabindex]");
+  if (heading) heading.focus({ preventScroll: true });
 }
 
 function closeModal(id) {
@@ -1760,6 +1775,7 @@ function bindEvents() {
   });
 
   $("#cartBtn").addEventListener("click", () => openModal("cartModal"));
+  $("#barCartBtn")?.addEventListener("click", () => openModal("cartModal"));
   $("#myOrdersBtn").addEventListener("click", () => {
     // zatvor prípadne mobilné navigačné menu
     const links = $("#links"), bBtn = $("#burgerBtn");

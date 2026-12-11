@@ -57,6 +57,7 @@ html.theme-christmas .nav {
   right: 0;
   top: calc(100% - 2px);
   height: 36px;
+  z-index: 1;
   display: flex;
   justify-content: space-around;
   align-items: flex-start;
@@ -64,6 +65,10 @@ html.theme-christmas .nav {
   pointer-events: none;
   overflow: visible;
   overflow-x: clip;
+  transition: opacity .15s;
+}
+.nav:has(.links.open) .xmas-lights {
+  opacity: 0;
 }
 .xmas-lights::before {
   content: "";

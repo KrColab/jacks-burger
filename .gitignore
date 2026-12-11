@@ -2,3 +2,5 @@
 ._*
 .vscode/
 .idea/
+graphify-out/
+firestore.rules
