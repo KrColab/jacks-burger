@@ -4,23 +4,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
   <title>Správa cien | Jack´s Burger Delivery</title>
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#0F0F11">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=17">
-  <link rel="stylesheet" href="css/admin.css?v=58">
+  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/admin.css?v=59">
 </head>
 
 <body class="admin-body">
   <!-- Prihlasovacia obrazovka -->
   <main class="login-wrap" id="loginView">
     <section class="login-card">
-      <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      <picture>
+        <source srcset="assets/logo.webp" type="image/webp">
+        <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      </picture>
       <h1 class="login-card__title">Správa cien</h1>
       <p class="login-card__sub">Prihláste sa účtom vlastníka pre úpravu cenníka.</p>
 
@@ -50,7 +55,10 @@
   <!-- Prístup zamietnutý (napr. účet kuchyne) -->
   <main class="login-wrap" id="forbiddenView" hidden>
     <section class="login-card">
-      <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      <picture>
+        <source srcset="assets/logo.webp" type="image/webp">
+        <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      </picture>
       <h1 class="login-card__title">Prístup obmedzený</h1>
       <p class="login-card__sub">Úprava cenníka je dostupná iba pre účet vlastníka.</p>
       <a href="admin.html" class="btn btn--primary login-form__btn">Späť na objednávky</a>
@@ -62,7 +70,10 @@
     <header class="admin-top">
       <div class="wrap admin-top__in">
         <div class="admin-top__brand">
-          <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
+          <picture>
+            <source srcset="assets/logo.webp" type="image/webp">
+            <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
+          </picture>
           <div>
             <h1 class="admin-top__title">Správa cien</h1>
             <div class="admin-live is-live">
@@ -83,14 +94,14 @@
       <div class="pbanner" id="pricesBanner" hidden role="status" aria-live="polite"></div>
 
       <div class="prices-bar">
-        <div class="filter-pills" id="pricesCatFilters" role="tablist" aria-label="Kategórie cenníka">
-          <button type="button" class="filter-pill" data-pcat="all" aria-selected="true">Všetko</button>
-          <button type="button" class="filter-pill" data-pcat="burger" aria-selected="false">Burgre</button>
-          <button type="button" class="filter-pill" data-pcat="pizza" aria-selected="false">Pizza</button>
-          <button type="button" class="filter-pill" data-pcat="minutky" aria-selected="false">Minútky</button>
-          <button type="button" class="filter-pill" data-pcat="napoje" aria-selected="false">Nápoje</button>
-          <button type="button" class="filter-pill" data-pcat="prilohy" aria-selected="false">Prílohy a omáčky</button>
-          <button type="button" class="filter-pill" data-pcat="delivery" aria-selected="false">Donáška</button>
+        <div class="filter-pills" id="pricesCatFilters" role="group" aria-label="Kategórie cenníka">
+          <button type="button" class="filter-pill" data-pcat="all" aria-pressed="true">Všetko</button>
+          <button type="button" class="filter-pill" data-pcat="burger" aria-pressed="false">Burgre</button>
+          <button type="button" class="filter-pill" data-pcat="pizza" aria-pressed="false">Pizza</button>
+          <button type="button" class="filter-pill" data-pcat="minutky" aria-pressed="false">Minútky</button>
+          <button type="button" class="filter-pill" data-pcat="napoje" aria-pressed="false">Nápoje</button>
+          <button type="button" class="filter-pill" data-pcat="prilohy" aria-pressed="false">Prílohy a omáčky</button>
+          <button type="button" class="filter-pill" data-pcat="delivery" aria-pressed="false">Donáška</button>
         </div>
         <input type="search" id="pricesSearch" class="prices-search" placeholder="Hľadať položku alebo obec…"
           aria-label="Hľadať položku">
@@ -101,21 +112,20 @@
   </div>
 
   <!-- Potvrdzovacie okno pre obnovu pôvodných cien -->
-  <div class="cmodal" id="resetConfirmModal" hidden role="dialog" aria-modal="true" aria-labelledby="resetConfirmTitle">
-    <div class="cmodal__backdrop" data-reset-close></div>
+  <dialog class="cmodal" id="resetConfirmModal" closedby="any" aria-labelledby="resetConfirmTitle">
     <div class="cmodal__panel">
       <h3 class="cmodal__title" id="resetConfirmTitle">Obnoviť pôvodné ceny</h3>
       <p class="cmodal__desc">Všetky zmenené ceny, zálohy a poplatky za donášku sa vrátia na pôvodné hodnoty z ponuky.
         Táto zmena sa hneď prejaví na hlavnej stránke.</p>
       <div class="cmodal__actions">
-        <button type="button" class="btn btn--ghost" data-reset-close>Zrušiť</button>
+        <button type="button" class="btn btn--ghost" data-reset-close autofocus>Zrušiť</button>
         <button type="button" class="abtn abtn--reject" id="confirmResetBtn">Obnoviť pôvodné</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <script src="js/data.js?v=57"></script>
-  <script type="module" src="js/admin-prices.js?v=59"></script>
+  <script defer src="js/data.js?v=57"></script>
+  <script type="module" src="js/admin-prices.js?v=60"></script>
 </body>
 
 </html>

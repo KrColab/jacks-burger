@@ -4,12 +4,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
   <title>Jack´s Burger Delivery – Vranov nad Topľou | Burgre, pizza, donáška</title>
   <meta name="description"
     content="Jack´s Burger Delivery vo Vranove nad Topľou – domáce burgre z hovädzieho mäsa, pizza 36 cm, minútky a donáška až domov. Objednávky: 0951 473 213.">
-  <meta name="theme-color" content="#0a0a0a">
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="apple-touch-icon" href="assets/favicon.png">
+  <meta name="theme-color" content="#0F0F11">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=2">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png?v=2">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=2">
+  <link rel="preload" href="assets/fonts/oswald-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/inter-latin-ext.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="canonical" href="https://jacksburger.sk/">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://jacksburger.sk/">
@@ -18,8 +24,8 @@
     content="Domáce burgre, pizza 36 cm a donáška po prvé dvere. Objednávky: 0951 473 213.">
   <meta property="og:image" content="https://jacksburger.sk/assets/og.jpg">
   <meta property="og:locale" content="sk_SK">
-  <link rel="stylesheet" href="css/style.css?v=17">
-  <link rel="stylesheet" href="css/order.css?v=54">
+  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/order.css?v=55">
   <link rel="stylesheet" href="css/christmas.css?v=3">
   <script type="application/ld+json">
   {
@@ -69,7 +75,10 @@
   <header class="nav" id="top">
     <div class="wrap nav__in">
       <a href="#top" class="brand" aria-label="Jack´s Burger Delivery – domov">
-        <img src="assets/logo.png" alt="Jack´s Burger Delivery" width="120" height="46">
+        <picture>
+          <source srcset="assets/logo.webp" type="image/webp">
+          <img src="assets/logo.png" alt="Jack´s Burger Delivery" width="120" height="46">
+        </picture>
       </a>
       <nav class="links" id="links" aria-label="Hlavná navigácia">
         <a href="#menu">Menu</a>
@@ -219,10 +228,10 @@
         <p class="sub">Ceny sú uvedené v eurách vrátane DPH.</p>
 
         <div class="tabs" role="tablist" aria-label="Kategórie menu" id="tabs"></div>
-        <div class="search">
+        <search class="search">
           <label class="sr" for="q">Hľadať v menu</label>
           <input id="q" type="search" placeholder="Hľadať v menu (napr. hermelín, slanina…)" autocomplete="off">
-        </div>
+        </search>
 
         <div id="menuOut" class="menu-out" aria-live="polite"></div>
         <details class="allergens" id="allergens"></details>
@@ -251,7 +260,7 @@
       <div class="wrap grid2">
         <div class="card">
           <h2 class="title title--sm">Otváracia doba</h2>
-          <table class="hours" id="hours"></table>
+          <table class="hours" id="hours"><caption class="sr">Týždenná otváracia doba</caption><tbody></tbody></table>
         </div>
         <div class="card">
           <h2 class="title title--sm">Spôsoby platby</h2>
@@ -333,7 +342,7 @@
             <a class="btn btn--ghost btn--sm" href="https://maps.app.goo.gl/MjakGe7zEdUzv8dU7" target="_blank"
               rel="noopener">Otvoriť v Google Maps</a>
             <div class="nav-pick" id="navPick">
-              <button class="btn btn--ghost btn--sm nav-pick__btn" id="navPickBtn" type="button" aria-expanded="false"
+              <button class="btn btn--ghost btn--sm nav-pick__btn" id="navPickBtn" type="button" popovertarget="navPickMenu" aria-expanded="false"
                 aria-controls="navPickMenu">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -342,8 +351,8 @@
                 <span>Navigovať</span>
                 <span class="nav-pick__caret" aria-hidden="true">▾</span>
               </button>
-              <div class="nav-pick__menu" id="navPickMenu" role="menu" aria-label="Výber navigácie" hidden>
-                <a role="menuitem"
+              <div class="nav-pick__menu" id="navPickMenu" popover="auto" aria-label="Výber navigácie">
+                <a
                   href="https://maps.apple.com/?daddr=48.9014081,21.6679398&amp;dirflg=d&amp;q=Jack%27s%20Burger"
                   target="_blank" rel="noopener">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
@@ -353,7 +362,7 @@
                   </svg>
                   <span>Apple Mapy</span>
                 </a>
-                <a role="menuitem" href="https://www.google.com/maps/dir/?api=1&amp;destination=48.9014081,21.6679398"
+                <a href="https://www.google.com/maps/dir/?api=1&amp;destination=48.9014081,21.6679398"
                   target="_blank" rel="noopener">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
@@ -362,7 +371,7 @@
                   </svg>
                   <span>Google Maps</span>
                 </a>
-                <a role="menuitem" href="https://waze.com/ul?ll=48.9014081,21.6679398&amp;navigate=yes" target="_blank"
+                <a href="https://waze.com/ul?ll=48.9014081,21.6679398&amp;navigate=yes" target="_blank"
                   rel="noopener">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
@@ -376,7 +385,7 @@
                   </svg>
                   <span>Waze</span>
                 </a>
-                <a role="menuitem" href="https://mapy.com/fnc/v1/route?end=21.6679398,48.9014081" target="_blank"
+                <a href="https://mapy.com/fnc/v1/route?end=21.6679398,48.9014081" target="_blank"
                   rel="noopener">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
@@ -386,7 +395,7 @@
                   </svg>
                   <span>Mapy.com</span>
                 </a>
-                <a role="menuitem" id="navGeoItem"
+                <a id="navGeoItem"
                   href="geo:48.9014081,21.6679398?q=48.9014081,21.6679398(Jack's%20Burger)" hidden>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
                     stroke-linejoin="round" aria-hidden="true">
@@ -405,7 +414,10 @@
 
   <footer class="footer">
     <div class="wrap">
-      <img src="assets/logo.png" alt="" width="110" height="43">
+      <picture>
+        <source srcset="assets/logo.webp" type="image/webp">
+        <img src="assets/logo.png" alt="" width="110" height="43" loading="lazy">
+      </picture>
       <div class="social social--center">
         <a class="social__a social__a--icon" href="https://www.facebook.com/profile.php?id=100036782179472"
           target="_blank" rel="noopener" aria-label="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"
@@ -497,8 +509,7 @@
   </div>
 
   <!-- Modálne okno / drawer: Košík a odoslanie objednávky -->
-  <div class="omodal" id="cartModal" hidden role="dialog" aria-modal="true" aria-labelledby="cartModalTitle">
-    <div class="omodal__backdrop" data-close-modal="cartModal"></div>
+  <dialog class="omodal" id="cartModal" closedby="any" aria-labelledby="cartModalTitle">
     <div class="omodal__panel">
       <div class="omodal__head">
         <h2 class="omodal__title" id="cartModalTitle">Vaša objednávka</h2>
@@ -548,24 +559,25 @@
             <div class="oform__field">
               <label for="orderFirstName">Meno *</label>
               <input id="orderFirstName" name="firstName" type="text" required minlength="2" maxlength="40"
-                placeholder="Napr. Peter" autocomplete="given-name">
+                placeholder="Napr. Peter" autocomplete="given-name" enterkeyhint="next">
             </div>
             <div class="oform__field">
               <label for="orderLastName">Priezvisko *</label>
               <input id="orderLastName" name="lastName" type="text" required minlength="2" maxlength="40"
-                placeholder="Napr. Novák" autocomplete="family-name">
+                placeholder="Napr. Novák" autocomplete="family-name" enterkeyhint="next">
             </div>
           </div>
           <div class="oform__row">
             <div class="oform__field">
               <label for="orderPhone">Telefón *</label>
-              <input id="orderPhone" name="phone" type="tel" required minlength="6" maxlength="30"
-                placeholder="09xx xxx xxx" autocomplete="tel">
+              <input id="orderPhone" name="phone" type="tel" inputmode="tel" required minlength="6" maxlength="30"
+                placeholder="09xx xxx xxx" autocomplete="tel" enterkeyhint="next">
             </div>
             <div class="oform__field">
               <label for="orderEmail">E-mail <span class="oform__opt">(voliteľný)</span></label>
-              <input id="orderEmail" name="email" type="email" maxlength="100" placeholder="napr. peter@email.sk"
-                autocomplete="email">
+              <input id="orderEmail" name="email" type="email" inputmode="email" maxlength="100"
+                placeholder="napr. peter@email.sk" autocomplete="email" autocapitalize="none" autocorrect="off"
+                spellcheck="false" enterkeyhint="next">
             </div>
           </div>
           <div class="oform__field">
@@ -584,7 +596,7 @@
           <div class="oform__group" id="orderAddressWrap">
             <div class="oform__field">
               <label for="orderCity">Obec *</label>
-              <select id="orderCity" name="city" required>
+              <select id="orderCity" name="city" required autocomplete="address-level2">
                 <option value="">— Vyberte obec —</option>
               </select>
             </div>
@@ -592,17 +604,18 @@
               <div class="oform__field">
                 <label for="orderStreet">Adresa / Ulica *</label>
                 <input id="orderStreet" name="street" type="text" required maxlength="100" placeholder="Napr. Mlynská"
-                  autocomplete="street-address">
+                  autocomplete="street-address" enterkeyhint="next">
               </div>
               <div class="oform__field">
                 <label for="orderHouseNo">Číslo domu *</label>
-                <input id="orderHouseNo" name="houseNo" type="text" required maxlength="20" placeholder="Napr. 12 / 4A">
+                <input id="orderHouseNo" name="houseNo" type="text" required maxlength="20" placeholder="Napr. 12 / 4A"
+                  enterkeyhint="next">
               </div>
             </div>
             <div class="oform__field">
               <label for="orderFloor">Poschodie <span class="oform__opt">(voliteľné)</span></label>
               <input id="orderFloor" name="floor" type="text" maxlength="20"
-                placeholder="Napr. prízemie / 3. poschodie">
+                placeholder="Napr. prízemie / 3. poschodie" enterkeyhint="next">
             </div>
           </div>
           <div class="oform__field">
@@ -636,11 +649,10 @@
         </form>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Modálne okno / drawer: Moje objednávky (live sledovanie) -->
-  <div class="omodal" id="ordersModal" hidden role="dialog" aria-modal="true" aria-labelledby="ordersModalTitle">
-    <div class="omodal__backdrop" data-close-modal="ordersModal"></div>
+  <dialog class="omodal" id="ordersModal" closedby="any" aria-labelledby="ordersModalTitle">
     <div class="omodal__panel">
       <div class="omodal__head">
         <h2 class="omodal__title" id="ordersModalTitle">Moje objednávky</h2>
@@ -653,13 +665,13 @@
         <div id="myOrdersList" class="my-orders"></div>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <div class="order-toast" id="orderToast" role="status" aria-live="polite" hidden></div>
 
-  <script src="js/data.js?v=57"></script>
-  <script src="js/app.js?v=50"></script>
-  <script type="module" src="js/order.js?v=56"></script>
+  <script defer src="js/data.js?v=57"></script>
+  <script defer src="js/app.js?v=52"></script>
+  <script type="module" src="js/order.js?v=57"></script>
 </body>
 
 </html>

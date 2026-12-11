@@ -44,7 +44,7 @@ import {
 const $ = (s, r = document) => r.querySelector(s);
 const eur = (n) => Number(n).toFixed(2).replace(".", ",") + " €";
 const esc = (s) =>
-  String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  String(s).replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const { configured, auth, db } = getFirebaseServices();
 
@@ -640,9 +640,8 @@ async function reprintOrder(id, triggerBtn) {
 function closeConfirmModal() {
   const modal = $("#adminConfirmModal");
   if (!modal) return;
-  modal.hidden = true;
+  if (modal.open) modal.close();
   pendingConfirmAction = null;
-  document.body.style.overflow = "";
 }
 
 function openOrderConfirm({ order, title, desc, confirmLabel, onConfirm }) {
@@ -679,8 +678,7 @@ function openOrderConfirm({ order, title, desc, confirmLabel, onConfirm }) {
   okBtn.disabled = false;
   okBtn.textContent = confirmLabel;
   pendingConfirmAction = onConfirm;
-  modal.hidden = false;
-  document.body.style.overflow = "hidden";
+  if (!modal.open) modal.showModal();
 }
 
 function cancelOrder(id, triggerBtn) {
@@ -1037,7 +1035,7 @@ function editAddonPickerHTML(it, idx) {
                 if (q === 0) {
                   return `<button type="button" class="epicker__chip" aria-pressed="false" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}" data-epick-delta="1">${esc(a.name)} (+${eur(a.price)})</button>`;
                 }
-                return `<span class="epicker__chip epicker__chip--qty" aria-pressed="true">
+                return `<span class="epicker__chip epicker__chip--qty">
                   <span>${esc(a.name)} (+${eur(a.price)})</span>
                   <button type="button" class="epicker__step" data-epick-idx="${idx}" data-epick-name="${esc(a.name)}" data-epick-price="${a.price}" data-epick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
                   <span class="epicker__qty">${q}×</span>
@@ -1129,9 +1127,8 @@ function renderEditItems() {
 function closeEditModal() {
   const modal = $("#adminEditModal");
   if (!modal) return;
-  modal.hidden = true;
+  if (modal.open) modal.close();
   editState = null;
-  document.body.style.overflow = "";
 }
 
 function isOperatorRole() {
@@ -1163,9 +1160,8 @@ function buildPreEditRevision(orig) {
 
 function closeRevisionsModal() {
   const modal = $("#adminRevisionsModal");
-  if (!modal || modal.hidden) return;
-  modal.hidden = true;
-  document.body.style.overflow = "";
+  if (!modal || !modal.open) return;
+  modal.close();
 }
 
 async function openRevisionsModal(orderId) {
@@ -1180,8 +1176,7 @@ async function openRevisionsModal(orderId) {
     ? `${order.name || "Zákazník"} · ${fmtDateTime(order)}`
     : `Objednávka #${orderId}`;
   bodyEl.innerHTML = `<div class="empty-box" style="padding:18px">Načítavam pôvodnú objednávku…</div>`;
-  modal.hidden = false;
-  document.body.style.overflow = "hidden";
+  if (!modal.open) modal.showModal();
 
   try {
     const snap = await getDocs(collection(db, "orders", orderId, "revisions"));
@@ -1324,8 +1319,7 @@ function openEditModal(orderId) {
   updateEditSummary(false);
 
   const modal = $("#adminEditModal");
-  modal.hidden = false;
-  document.body.style.overflow = "hidden";
+  if (!modal.open) modal.showModal();
 }
 
 function serializeSauceGroups(sauces) {
@@ -2438,15 +2432,14 @@ function openScheduleModal() {
   showScheduleError("");
   renderScheduleSpecialList();
   renderScheduleHoursList();
-  $("#adminScheduleModal").hidden = false;
-  document.body.style.overflow = "hidden";
+  const schedModal = $("#adminScheduleModal");
+  if (schedModal && !schedModal.open) schedModal.showModal();
 }
 
 function closeScheduleModal() {
   const modal = $("#adminScheduleModal");
   if (!modal) return;
-  modal.hidden = true;
-  document.body.style.overflow = "";
+  if (modal.open) modal.close();
   scheduleDraft = null;
 }
 
@@ -2903,8 +2896,7 @@ function openPrinterManageModal() {
     disconnectPrinter();
     updatePrinterBtn();
   };
-  modal.hidden = false;
-  document.body.style.overflow = "hidden";
+  if (!modal.open) modal.showModal();
 }
 
 $("#printerBtn")?.addEventListener("click", async () => {
@@ -3135,7 +3127,7 @@ $("#historyFilters").addEventListener("click", (e) => {
   if (!pill) return;
   historyFilter = pill.dataset.filter;
   $("#historyFilters").querySelectorAll(".filter-pill").forEach((el) => {
-    el.setAttribute("aria-selected", String(el === pill));
+    el.setAttribute("aria-pressed", String(el === pill));
   });
   renderOrders();
 });
@@ -3145,7 +3137,7 @@ $("#historyDateFilters").addEventListener("click", (e) => {
   if (!pill) return;
   historyDateFilter = pill.dataset.dateFilter;
   $("#historyDateFilters").querySelectorAll(".filter-pill").forEach((el) => {
-    el.setAttribute("aria-selected", String(el === pill));
+    el.setAttribute("aria-pressed", String(el === pill));
   });
   renderOrders();
 });
@@ -3155,7 +3147,7 @@ $("#historyPaymentFilters").addEventListener("click", (e) => {
   if (!pill) return;
   historyPaymentFilter = pill.dataset.paymentFilter;
   $("#historyPaymentFilters").querySelectorAll(".filter-pill").forEach((el) => {
-    el.setAttribute("aria-selected", String(el === pill));
+    el.setAttribute("aria-pressed", String(el === pill));
   });
   renderOrders();
 });
@@ -3165,7 +3157,7 @@ $("#historyDeliveryFilters").addEventListener("click", (e) => {
   if (!pill) return;
   historyDeliveryFilter = pill.dataset.deliveryFilter;
   $("#historyDeliveryFilters").querySelectorAll(".filter-pill").forEach((el) => {
-    el.setAttribute("aria-selected", String(el === pill));
+    el.setAttribute("aria-pressed", String(el === pill));
   });
   renderOrders();
 });
@@ -3185,7 +3177,7 @@ $("#historyResetFilters").addEventListener("click", () => {
     if (!group) return;
     group.querySelectorAll(attrSel).forEach((el) => {
       const val = el.dataset.filter ?? el.dataset.dateFilter ?? el.dataset.paymentFilter ?? el.dataset.deliveryFilter;
-      el.setAttribute("aria-selected", String(val === defVal));
+      el.setAttribute("aria-pressed", String(val === defVal));
     });
   });
   renderOrders();
@@ -3285,23 +3277,34 @@ $("#confirmOkBtn").addEventListener("click", async () => {
   if (typeof act === "function") await act();
 });
 
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    if (!$("#adminScheduleModal").hidden) {
-      closeScheduleModal();
-      return;
-    }
-    if (!$("#adminRevisionsModal").hidden) {
-      closeRevisionsModal();
-      return;
-    }
-    if (!$("#adminEditModal").hidden) {
-      closeEditModal();
-      return;
-    }
-    if (!$("#adminConfirmModal").hidden) closeConfirmModal();
-  }
+$("#adminConfirmModal").addEventListener("close", () => {
+  pendingConfirmAction = null;
 });
+
+$("#adminEditModal").addEventListener("close", () => {
+  editState = null;
+});
+
+$("#adminScheduleModal").addEventListener("close", () => {
+  scheduleDraft = null;
+});
+
+if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+  const isOutsideDialog = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (e) => {
+      pressedOutside = dialog.open && isOutsideDialog(e, dialog);
+    });
+    dialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && dialog.open && isOutsideDialog(e, dialog)) dialog.close();
+      pressedOutside = false;
+    });
+  }
+}
 
 if (configured && auth) {
   onAuthStateChanged(auth, async (user) => {

@@ -25,7 +25,7 @@ import {
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) =>
-  String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  String(s).replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const eur = (n) => Number(n).toFixed(2).replace(".", ",") + " €";
 const norm = (s) =>
   String(s || "")
@@ -488,7 +488,7 @@ $("#pricesCatFilters").addEventListener("click", (e) => {
   if (!pill) return;
   activeCat = pill.dataset.pcat;
   $("#pricesCatFilters").querySelectorAll(".filter-pill").forEach((el) => {
-    el.setAttribute("aria-selected", String(el === pill));
+    el.setAttribute("aria-pressed", String(el === pill));
   });
   renderPrices();
 });
@@ -526,29 +526,39 @@ $("#pricesContainer").addEventListener("input", (e) => {
 $("#savePricesBtn").addEventListener("click", savePrices);
 
 $("#resetPricesBtn").addEventListener("click", () => {
-  $("#resetConfirmModal").hidden = false;
-  document.body.style.overflow = "hidden";
+  const modal = $("#resetConfirmModal");
+  if (modal && !modal.open) modal.showModal();
 });
 
 $("#resetConfirmModal").addEventListener("click", (e) => {
   if (e.target.closest("[data-reset-close]")) {
-    $("#resetConfirmModal").hidden = true;
-    document.body.style.overflow = "";
+    const modal = $("#resetConfirmModal");
+    if (modal && modal.open) modal.close();
   }
 });
 
 $("#confirmResetBtn").addEventListener("click", async () => {
-  $("#resetConfirmModal").hidden = true;
-  document.body.style.overflow = "";
+  const modal = $("#resetConfirmModal");
+  if (modal && modal.open) modal.close();
   await resetToDefaults();
 });
 
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !$("#resetConfirmModal").hidden) {
-    $("#resetConfirmModal").hidden = true;
-    document.body.style.overflow = "";
+if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+  const isOutsideDialog = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (e) => {
+      pressedOutside = dialog.open && isOutsideDialog(e, dialog);
+    });
+    dialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && dialog.open && isOutsideDialog(e, dialog)) dialog.close();
+      pressedOutside = false;
+    });
   }
-});
+}
 
 if (!configured) {
   $("#configWarning").hidden = false;

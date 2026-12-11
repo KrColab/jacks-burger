@@ -50,7 +50,7 @@ function notifyNewOrderNtfy() {
 const $ = (s, r = document) => r.querySelector(s);
 const eur = (n) => Number(n).toFixed(2).replace(".", ",") + " €";
 const esc = (s) =>
-  String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  String(s).replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 const { configured, auth, db } = getFirebaseServices();
 
@@ -744,7 +744,7 @@ function renderAddonPillsHTML(addons, idx, unitIdx, isPickerOpen = false) {
           <span class="addon-chip__lbl">${q > 1 ? `<b>${q}×</b> ` : "+ "}${esc(a.name)} <small>+${eur(a.price * q)}</small></span>
         </span>`;
       }
-      return `<span class="addon-chip addon-chip--qty cart-addon-pill" aria-pressed="true">
+      return `<span class="addon-chip addon-chip--qty cart-addon-pill">
         <span class="addon-chip__lbl">${esc(a.name)} <small>+${eur(a.price * q)}</small></span>
         <button type="button" class="addon-chip__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
         <span class="addon-chip__qty">${q}×</span>
@@ -776,7 +776,7 @@ function addonPickerHTML(it, idx, unitIdx = 0) {
                     <small>+${eur(a.price)}</small>
                   </button>`;
               }
-              return `<span class="addon-chip addon-chip--qty" aria-pressed="true">
+              return `<span class="addon-chip addon-chip--qty">
                   <span class="addon-chip__lbl">${esc(a.name)} <small>+${eur(a.price)}</small></span>
                   <button type="button" class="addon-chip__step" data-pick-idx="${idx}" data-pick-unit="${unitIdx}" data-pick-name="${esc(a.name)}" data-pick-price="${a.price}" data-pick-delta="-1" aria-label="Odobrať ${esc(a.name)}">−</button>
                   <span class="addon-chip__qty">${q}×</span>
@@ -1104,16 +1104,29 @@ function openModal(id) {
   if (!modal) return;
   if (id === "cartModal") renderCart();
   if (id === "ordersModal") renderMyOrders();
-  modal.hidden = false;
-  document.body.style.overflow = "hidden";
+  if (!modal.open) modal.showModal();
 }
 
 function closeModal(id) {
   const modal = $("#" + id);
   if (!modal) return;
-  modal.hidden = true;
-  if ($("#cartModal").hidden && $("#ordersModal").hidden) {
-    document.body.style.overflow = "";
+  if (modal.open) modal.close();
+}
+
+if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
+  const isOutsideDialog = (e, dialog) => {
+    const r = dialog.getBoundingClientRect();
+    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+  };
+  for (const dialog of document.querySelectorAll('dialog[closedby="any"]')) {
+    let pressedOutside = false;
+    dialog.addEventListener("pointerdown", (e) => {
+      pressedOutside = dialog.open && isOutsideDialog(e, dialog);
+    });
+    dialog.addEventListener("pointerup", (e) => {
+      if (pressedOutside && dialog.open && isOutsideDialog(e, dialog)) dialog.close();
+      pressedOutside = false;
+    });
   }
 }
 
@@ -1257,7 +1270,7 @@ function renderMyOrders() {
 }
 
 function sortMyOrders(list) {
-  return [...list].sort((a, b) => {
+  return list.toSorted((a, b) => {
     const ta = a.createdAt?.toMillis?.() ?? a.localCreatedAt ?? (a.expiresAt ? a.expiresAt - ORDER_TIMEOUT_MS : 0);
     const tb = b.createdAt?.toMillis?.() ?? b.localCreatedAt ?? (b.expiresAt ? b.expiresAt - ORDER_TIMEOUT_MS : 0);
     return tb - ta;
@@ -1311,10 +1324,52 @@ function subscribeMyOrders(uid) {
 }
 
 /* ---------- Odoslanie objednávky ---------- */
+function setFieldError(field, message) {
+  if (!field) return;
+  field.setAttribute("aria-invalid", "true");
+  const container = field.closest(".oform__field");
+  if (container && field.id) {
+    const errId = `${field.id}Error`;
+    let msgEl = document.getElementById(errId);
+    if (!msgEl) {
+      msgEl = document.createElement("span");
+      msgEl.id = errId;
+      msgEl.className = "oform__err";
+      container.appendChild(msgEl);
+    }
+    msgEl.textContent = message;
+    msgEl.hidden = false;
+    field.setAttribute("aria-describedby", errId);
+  }
+  field.focus();
+}
+
+function clearFieldError(field) {
+  if (!field) return;
+  field.removeAttribute("aria-invalid");
+  if (field.id) {
+    const errId = `${field.id}Error`;
+    if (field.getAttribute("aria-describedby") === errId) {
+      field.removeAttribute("aria-describedby");
+    }
+    const msgEl = document.getElementById(errId);
+    if (msgEl) {
+      msgEl.textContent = "";
+      msgEl.hidden = true;
+    }
+  }
+}
+
+function clearAllFieldErrors(form) {
+  if (!form) return;
+  form.querySelectorAll("[aria-invalid]").forEach((el) => clearFieldError(el));
+}
+
 async function submitOrder(e) {
   e.preventDefault();
   const errEl = $("#orderFormError");
   errEl.hidden = true;
+  clearAllFieldErrors(e.currentTarget);
 
   if (!configured || !db || !auth) {
     errEl.textContent = "Online objednávky ešte nie sú nakonfigurované. Zavolajte prosím na 0951 473 213.";
@@ -1386,48 +1441,34 @@ async function submitOrder(e) {
   const note = form.note.value.trim();
 
   if (firstName.length < 2) {
-    errEl.textContent = "Zadajte prosím meno.";
-    errEl.hidden = false;
-    form.firstName.focus();
+    setFieldError(form.firstName, "Zadajte prosím meno.");
     return;
   }
   if (lastName.length < 2) {
-    errEl.textContent = "Zadajte prosím priezvisko.";
-    errEl.hidden = false;
-    form.lastName.focus();
+    setFieldError(form.lastName, "Zadajte prosím priezvisko.");
     return;
   }
   if (phone.replace(/\D/g, "").length < 9) {
-    errEl.textContent = "Zadajte prosím platné telefónne číslo.";
-    errEl.hidden = false;
-    form.phone.focus();
+    setFieldError(form.phone, "Zadajte prosím platné telefónne číslo.");
     return;
   }
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errEl.textContent = "Zadajte prosím platnú e-mailovú adresu alebo pole nechajte prázdne.";
-    errEl.hidden = false;
-    form.email.focus();
+    setFieldError(form.email, "Zadajte prosím platnú e-mailovú adresu alebo pole nechajte prázdne.");
     return;
   }
 
   let deliv = calcDelivery(deliveryType, city);
   if (deliveryType === "delivery") {
     if (!city || deliv.missingCity) {
-      errEl.textContent = "Vyberte prosím obec doručenia.";
-      errEl.hidden = false;
-      form.city.focus();
+      setFieldError(form.city, "Vyberte prosím obec doručenia.");
       return;
     }
     if (street.length < 2) {
-      errEl.textContent = "Zadajte prosím ulicu alebo adresu.";
-      errEl.hidden = false;
-      form.street.focus();
+      setFieldError(form.street, "Zadajte prosím ulicu alebo adresu.");
       return;
     }
     if (!houseNo) {
-      errEl.textContent = "Zadajte prosím číslo domu.";
-      errEl.hidden = false;
-      form.houseNo.focus();
+      setFieldError(form.houseNo, "Zadajte prosím číslo domu.");
       return;
     }
     if (deliv.needsMeal) {
@@ -1753,13 +1794,6 @@ function bindEvents() {
     if (target) closeModal(target.dataset.closeModal);
   });
 
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      if (!$("#cartModal").hidden) closeModal("cartModal");
-      if (!$("#ordersModal").hidden) closeModal("ordersModal");
-    }
-  });
-
   window.addEventListener("jacks:hours-updated", updateModalWarnings);
 
   // Prepínanie Donáška / Osobný odber a zoznam obcí
@@ -1804,9 +1838,18 @@ function bindEvents() {
     form.street.required = !isPickup;
     form.houseNo.required = !isPickup;
   };
+  form.addEventListener("input", (e) => {
+    clearFieldError(e.target);
+  });
   form.addEventListener("change", (e) => {
+    clearFieldError(e.target);
     if (e.target.name === "deliveryType") {
       syncAddressVisibility();
+      if (e.target.value === "pickup") {
+        clearFieldError(form.city);
+        clearFieldError(form.street);
+        clearFieldError(form.houseNo);
+      }
       renderCart();
     } else if (e.target.name === "city") {
       renderCart();

@@ -3,7 +3,7 @@
 
   const $ = (s, r = document) => r.querySelector(s);
   const eur = (n) => n.toFixed(2).replace(".", ",") + " €";
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const esc = (s) => String(s).replace(/[&<>'"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
   /* ---------- Čas v Bratislave (nezávisle od časovej zóny návštevníka) ---------- */
@@ -61,7 +61,7 @@
     const { day } = bratislavaNow();
     const todayYMD = bratislavaTodayYMD();
     const isoToday = day === 0 ? 7 : day;
-    $("#hours").innerHTML = ORDER.map((i) => {
+    const rowsHtml = ORDER.map((i) => {
       const isToday = i === day;
       const isoRow = i === 0 ? 7 : i;
       const rowYMD = addDaysYMD(todayYMD, isoRow - isoToday);
@@ -78,8 +78,14 @@
       } else {
         val = eff.open ? `${esc(eff.open)} – ${esc(eff.close)}` : '<span class="closed-day">Zatvorené</span>';
       }
-      return `<tr class="${isToday ? "today" : ""}"><td>${label}</td><td>${val}</td></tr>`;
+      return `<tr class="${isToday ? "today" : ""}"><th scope="row">${label}</th><td>${val}</td></tr>`;
     }).join("");
+    const tbody = $("#hours tbody");
+    if (tbody) {
+      tbody.innerHTML = rowsHtml;
+    } else {
+      $("#hours").innerHTML = `<caption class="sr">Týždenná otváracia doba</caption><tbody>${rowsHtml}</tbody>`;
+    }
   }
 
   function findNextOpening(todayYMD, day, min) {
@@ -335,12 +341,33 @@
   /* ---------- Mobilná navigácia ---------- */
   function bindNav() {
     const btn = $("#burgerBtn"), links = $("#links");
-    const close = () => { links.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); };
+    const mq = window.matchMedia("(max-width: 860px)");
+    const syncInert = () => {
+      links.inert = mq.matches && !links.classList.contains("open");
+    };
+    const close = (returnFocus = false) => {
+      links.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
+      btn.setAttribute("aria-label", "Otvoriť menu");
+      syncInert();
+      if (returnFocus) btn.focus();
+    };
     btn.addEventListener("click", () => {
       const open = links.classList.toggle("open");
       btn.setAttribute("aria-expanded", String(open));
+      btn.setAttribute("aria-label", open ? "Zavrieť menu" : "Otvoriť menu");
+      syncInert();
     });
-    links.addEventListener("click", (e) => { if (e.target.tagName === "A") close(); });
+    links.addEventListener("click", (e) => {
+      if (e.target.closest("a, button")) close();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && mq.matches && links.classList.contains("open")) {
+        close(true);
+      }
+    });
+    mq.addEventListener("change", syncInert);
+    syncInert();
   }
 
   /* ---------- Alergény ---------- */
@@ -387,22 +414,52 @@
     if (!wrap || !btn || !menu) return;
     if (/Android/i.test(navigator.userAgent) && geo) geo.hidden = false;
 
+    const placePopover = () => {
+      const r = btn.getBoundingClientRect();
+      const left = Math.max(16, Math.min(r.left, window.innerWidth - 236));
+      const bottom = Math.max(16, window.innerHeight - r.top + 8);
+      menu.style.setProperty("--pop-left", `${Math.round(left)}px`);
+      menu.style.setProperty("--pop-bottom", `${Math.round(bottom)}px`);
+    };
+
+    if ("popover" in HTMLElement.prototype) {
+      menu.addEventListener("toggle", (e) => {
+        const isOpen = e.newState === "open";
+        btn.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen && !CSS.supports("anchor-name", "--a")) {
+          placePopover();
+        }
+      });
+      menu.addEventListener("click", (e) => {
+        if (e.target.closest("a")) menu.hidePopover();
+      });
+      return;
+    }
+
     const setOpen = (open) => {
-      menu.hidden = !open;
+      if (open) {
+        placePopover();
+        menu.setAttribute("data-popover-open", "true");
+      } else {
+        menu.removeAttribute("data-popover-open");
+      }
       btn.setAttribute("aria-expanded", String(open));
     };
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      setOpen(menu.hidden);
+      setOpen(!menu.hasAttribute("data-popover-open"));
     });
     menu.addEventListener("click", (e) => {
       if (e.target.closest("a")) setOpen(false);
     });
     document.addEventListener("click", (e) => {
-      if (!menu.hidden && !wrap.contains(e.target)) setOpen(false);
+      if (menu.hasAttribute("data-popover-open") && !wrap.contains(e.target)) setOpen(false);
     });
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !menu.hidden) { setOpen(false); btn.focus(); }
+      if (e.key === "Escape" && menu.hasAttribute("data-popover-open")) {
+        setOpen(false);
+        btn.focus();
+      }
     });
   }
 

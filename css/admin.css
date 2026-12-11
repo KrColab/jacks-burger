@@ -71,7 +71,7 @@
   border: 1px solid #3F3F46;
   background: #111114;
   color: #FFFFFF;
-  font: 400 15px/20px var(--font);
+  font: 400 max(1rem, 1em)/1.4 var(--font);
   transition: border-color .15s, box-shadow .15s;
 }
 .afield input::placeholder {
@@ -80,8 +80,10 @@
 .afield input:hover {
   border-color: #52525B;
 }
-.afield input:focus {
+.afield input:focus:not(:focus-visible) {
   outline: none;
+}
+.afield input:focus {
   border-color: var(--flame);
   box-shadow: var(--glow);
 }
@@ -823,7 +825,8 @@
   letter-spacing: .06em;
   color: var(--muted);
 }
-.fseg {
+.fseg,
+.filter-pills {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -835,7 +838,8 @@
   width: fit-content;
   max-width: 100%;
 }
-.fseg .filter-pill {
+.fseg .filter-pill,
+.filter-pills .filter-pill {
   padding: 6px 12px;
   border-radius: 8px;
   border: 1px solid transparent;
@@ -845,11 +849,13 @@
   cursor: pointer;
   transition: .15s;
 }
-.fseg .filter-pill:hover {
+.fseg .filter-pill:hover,
+.filter-pills .filter-pill:hover {
   color: #fff;
   background: rgba(255, 255, 255, .05);
 }
-.fseg .filter-pill[aria-selected="true"] {
+.fseg .filter-pill[aria-pressed="true"],
+.filter-pills .filter-pill[aria-pressed="true"] {
   background: var(--flame);
   border-color: var(--flame);
   color: var(--on-flame);
@@ -1214,25 +1220,32 @@
 }
 
 /* ---------- Potvrdzovacie okno ---------- */
-.cmodal[hidden] { display: none; }
-.cmodal {
-  position: fixed;
-  inset: 0;
-  z-index: 90;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+dialog.cmodal {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: min(480px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  margin: auto;
+  overflow: visible;
+  overscroll-behavior: contain;
 }
-.cmodal__backdrop {
-  position: fixed;
-  inset: 0;
+dialog.cmodal[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog.cmodal::backdrop {
   background: rgba(0, 0, 0, .72);
   backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 .cmodal__panel {
   position: relative;
-  width: min(480px, 100%);
+  width: 100%;
   max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
   overflow-x: hidden;
@@ -1305,20 +1318,30 @@
 }
 
 /* ---------- Editácia prijatej objednávky ---------- */
+dialog.cmodal--edit {
+  width: min(620px, calc(100vw - 24px));
+}
 .cmodal__panel--edit {
-  width: min(620px, 100%);
+  width: 100%;
   border-color: rgba(249, 115, 22, .5);
 }
-.cmodal__head {
+.cmodal__head,
+.emodal__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
 }
-.cmodal__close {
+.emodal__sub {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.cmodal__close,
+.emodal__close {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 9999px;
   border: 1px solid var(--border-strong);
   background: var(--elevated);
@@ -1329,7 +1352,15 @@
   display: grid;
   place-items: center;
 }
-.cmodal__close:hover { border-color: var(--flame); color: var(--flame); }
+@media (pointer: coarse) {
+  .cmodal__close,
+  .emodal__close {
+    width: 44px;
+    height: 44px;
+  }
+}
+.cmodal__close:hover,
+.emodal__close:hover { border-color: var(--flame); color: var(--flame); }
 
 .eform {
   display: flex;
@@ -1468,13 +1499,20 @@
   background: var(--card);
   color: var(--text);
 }
+.efield input:focus:not(:focus-visible),
+.efield select:focus:not(:focus-visible),
+.efield textarea:focus:not(:focus-visible),
+.eitem__sauce-row select:focus:not(:focus-visible),
+.eadd-bar select:focus:not(:focus-visible),
+.esummary__row--input input:focus:not(:focus-visible) {
+  outline: none;
+}
 .efield input:focus,
 .efield select:focus,
 .efield textarea:focus,
 .eitem__sauce-row select:focus,
 .eadd-bar select:focus,
 .esummary__row--input input:focus {
-  outline: none;
   border-color: var(--flame);
   box-shadow: var(--glow);
 }
@@ -1863,13 +1901,15 @@
 }
 
 @media (max-width: 600px) {
-  .cmodal {
-    align-items: flex-start;
-    padding: calc(max(env(safe-area-inset-top), 20px) + 28px) 10px calc(max(env(safe-area-inset-bottom), 14px) + 12px);
+  dialog.cmodal {
+    width: calc(100vw - 20px);
+    margin-top: calc(max(env(safe-area-inset-top), 20px) + 16px);
+    margin-bottom: auto;
+    max-height: calc(100dvh - max(env(safe-area-inset-top), 20px) - max(env(safe-area-inset-bottom), 14px) - 28px);
   }
   .cmodal__panel {
     padding: 16px 14px;
-    max-height: calc(100dvh - max(env(safe-area-inset-top), 20px) - max(env(safe-area-inset-bottom), 14px) - 40px);
+    max-height: calc(100dvh - max(env(safe-area-inset-top), 20px) - max(env(safe-area-inset-bottom), 14px) - 28px);
   }
   .cmodal__title {
     font-size: 18px;
@@ -1910,9 +1950,10 @@
 }
 
 @media (display-mode: standalone) {
-  .cmodal {
-    align-items: flex-start;
-    padding-top: calc(max(env(safe-area-inset-top), 48px) + 18px);
+  dialog.cmodal {
+    margin-top: calc(max(env(safe-area-inset-top), 48px) + 18px);
+    margin-bottom: auto;
+    max-height: calc(100dvh - max(env(safe-area-inset-top), 48px) - max(env(safe-area-inset-bottom), 16px) - 34px);
   }
   .cmodal__panel {
     max-height: calc(100dvh - max(env(safe-area-inset-top), 48px) - max(env(safe-area-inset-bottom), 16px) - 34px);
@@ -1962,10 +2003,12 @@
   border: 1px solid var(--border-strong);
   background: var(--card);
   color: var(--text);
-  font: 400 13px/18px var(--font);
+  font: 400 max(1rem, 1em)/1.35 var(--font);
+}
+.prices-search:focus:not(:focus-visible) {
+  outline: none;
 }
 .prices-search:focus {
-  outline: none;
   border-color: var(--flame);
   box-shadow: var(--glow);
 }
@@ -2106,8 +2149,10 @@
 .pinput:hover {
   border-color: #71717A;
 }
-.pinput:focus {
+.pinput:focus:not(:focus-visible) {
   outline: none;
+}
+.pinput:focus {
   border-color: var(--flame);
   background: #0C0C0F;
   box-shadow: var(--glow);

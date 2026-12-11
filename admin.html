@@ -4,24 +4,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
   <title>Admin – Objednávky | Jack´s Burger Delivery</title>
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#0F0F11">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Jack's Admin">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=17">
-  <link rel="stylesheet" href="css/admin.css?v=58">
+  <link rel="stylesheet" href="css/style.css?v=19">
+  <link rel="stylesheet" href="css/admin.css?v=59">
 </head>
 
 <body class="admin-body">
   <!-- Prihlasovacia obrazovka -->
   <main class="login-wrap" id="loginView">
     <section class="login-card">
-      <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      <picture>
+        <source srcset="assets/logo.webp" type="image/webp">
+        <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      </picture>
       <h1 class="login-card__title">Správa objednávok</h1>
       <p class="login-card__sub">Prihláste sa administrátorským účtom prevádzky.</p>
 
@@ -53,7 +58,10 @@
     <header class="admin-top">
       <div class="wrap admin-top__in">
         <div class="admin-top__brand">
-          <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
+          <picture>
+            <source srcset="assets/logo.webp" type="image/webp">
+            <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
+          </picture>
           <div>
             <h1 class="admin-top__title">Správa objednávok <span class="role-badge" id="roleBadge" hidden></span></h1>
             <div class="admin-status-row">
@@ -131,41 +139,41 @@
         <div class="hfilters-bar" role="region" aria-label="Filtre histórie objednávok">
           <div class="hfilter" id="historyDateGroup">
             <span class="hfilter__label">Obdobie</span>
-            <div class="fseg" id="historyDateFilters" role="tablist" aria-label="Filter podľa obdobia">
-              <button type="button" class="filter-pill" data-date-filter="today" aria-selected="true">Dnes</button>
-              <button type="button" class="filter-pill" data-date-filter="yesterday" aria-selected="false">Včera</button>
-              <button type="button" class="filter-pill" data-date-filter="7d" aria-selected="false">7 dní</button>
-              <button type="button" class="filter-pill" data-date-filter="30d" aria-selected="false">30 dní</button>
-              <button type="button" class="filter-pill" data-date-filter="all" aria-selected="false">Všetky</button>
+            <div class="fseg" id="historyDateFilters" role="group" aria-label="Filter podľa obdobia">
+              <button type="button" class="filter-pill" data-date-filter="today" aria-pressed="true">Dnes</button>
+              <button type="button" class="filter-pill" data-date-filter="yesterday" aria-pressed="false">Včera</button>
+              <button type="button" class="filter-pill" data-date-filter="7d" aria-pressed="false">7 dní</button>
+              <button type="button" class="filter-pill" data-date-filter="30d" aria-pressed="false">30 dní</button>
+              <button type="button" class="filter-pill" data-date-filter="all" aria-pressed="false">Všetky</button>
             </div>
           </div>
 
           <div class="hfilter">
             <span class="hfilter__label">Stav</span>
-            <div class="fseg" id="historyFilters" role="tablist" aria-label="Filter histórie">
-              <button type="button" class="filter-pill" data-filter="all" aria-selected="true">Všetky</button>
-              <button type="button" class="filter-pill" data-filter="completed" aria-selected="false">Dokončené</button>
-              <button type="button" class="filter-pill" data-filter="cancelled" aria-selected="false">Zrušené</button>
-              <button type="button" class="filter-pill" data-filter="rejected" aria-selected="false">Zamietnuté</button>
-              <button type="button" class="filter-pill" data-filter="expired" aria-selected="false">Vypršané</button>
+            <div class="fseg" id="historyFilters" role="group" aria-label="Filter histórie">
+              <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">Všetky</button>
+              <button type="button" class="filter-pill" data-filter="completed" aria-pressed="false">Dokončené</button>
+              <button type="button" class="filter-pill" data-filter="cancelled" aria-pressed="false">Zrušené</button>
+              <button type="button" class="filter-pill" data-filter="rejected" aria-pressed="false">Zamietnuté</button>
+              <button type="button" class="filter-pill" data-filter="expired" aria-pressed="false">Vypršané</button>
             </div>
           </div>
 
           <div class="hfilter">
             <span class="hfilter__label">Platba</span>
-            <div class="fseg" id="historyPaymentFilters" role="tablist" aria-label="Filter podľa platby">
-              <button type="button" class="filter-pill" data-payment-filter="all" aria-selected="true">Všetky</button>
-              <button type="button" class="filter-pill" data-payment-filter="cash" aria-selected="false">Hotovosť</button>
-              <button type="button" class="filter-pill" data-payment-filter="card" aria-selected="false">Karta</button>
+            <div class="fseg" id="historyPaymentFilters" role="group" aria-label="Filter podľa platby">
+              <button type="button" class="filter-pill" data-payment-filter="all" aria-pressed="true">Všetky</button>
+              <button type="button" class="filter-pill" data-payment-filter="cash" aria-pressed="false">Hotovosť</button>
+              <button type="button" class="filter-pill" data-payment-filter="card" aria-pressed="false">Karta</button>
             </div>
           </div>
 
           <div class="hfilter">
             <span class="hfilter__label">Doručenie</span>
-            <div class="fseg" id="historyDeliveryFilters" role="tablist" aria-label="Filter podľa spôsobu doručenia">
-              <button type="button" class="filter-pill" data-delivery-filter="all" aria-selected="true">Všetky</button>
-              <button type="button" class="filter-pill" data-delivery-filter="delivery" aria-selected="false">Donáška</button>
-              <button type="button" class="filter-pill" data-delivery-filter="pickup" aria-selected="false">Osobný odber</button>
+            <div class="fseg" id="historyDeliveryFilters" role="group" aria-label="Filter podľa spôsobu doručenia">
+              <button type="button" class="filter-pill" data-delivery-filter="all" aria-pressed="true">Všetky</button>
+              <button type="button" class="filter-pill" data-delivery-filter="delivery" aria-pressed="false">Donáška</button>
+              <button type="button" class="filter-pill" data-delivery-filter="pickup" aria-pressed="false">Osobný odber</button>
             </div>
           </div>
         </div>
@@ -193,22 +201,20 @@
   </div>
 
   <!-- Potvrdzovacie okno pre zmazanie / zrušenie objednávky -->
-  <div class="cmodal" id="adminConfirmModal" hidden role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
-    <div class="cmodal__backdrop" data-confirm-close></div>
+  <dialog class="cmodal" id="adminConfirmModal" closedby="any" aria-labelledby="confirmTitle">
     <div class="cmodal__panel">
       <h3 class="cmodal__title" id="confirmTitle">Potvrdiť akciu</h3>
       <p class="cmodal__desc" id="confirmDesc"></p>
       <div class="cmodal__summary" id="confirmSummary"></div>
       <div class="cmodal__actions">
-        <button type="button" class="btn btn--ghost" id="confirmCancelBtn" data-confirm-close>Ponechať</button>
+        <button type="button" class="btn btn--ghost" id="confirmCancelBtn" data-confirm-close autofocus>Ponechať</button>
         <button type="button" class="abtn abtn--reject" id="confirmOkBtn">Potvrdiť</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Okno pre úpravu prijatej objednávky (majiteľ aj kuchyňa) -->
-  <div class="cmodal cmodal--edit" id="adminEditModal" hidden role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
-    <div class="cmodal__backdrop" data-edit-close></div>
+  <dialog class="cmodal cmodal--edit" id="adminEditModal" aria-labelledby="editModalTitle">
     <div class="cmodal__panel cmodal__panel--edit">
       <div class="cmodal__head">
         <h3 class="cmodal__title" id="editModalTitle">Upraviť objednávku</h3>
@@ -311,11 +317,10 @@
         </div>
       </form>
     </div>
-  </div>
+  </dialog>
 
   <!-- Okno pôvodnej objednávky pred úpravou (len vlastník) -->
-  <div class="cmodal cmodal--edit" id="adminRevisionsModal" hidden role="dialog" aria-modal="true" aria-labelledby="revModalTitle">
-    <div class="cmodal__backdrop" data-rev-close></div>
+  <dialog class="cmodal cmodal--edit" id="adminRevisionsModal" closedby="any" aria-labelledby="revModalTitle">
     <div class="cmodal__panel cmodal__panel--edit">
       <div class="emodal__head">
         <div>
@@ -329,10 +334,9 @@
         <button type="button" class="btn btn--ghost" data-rev-close>Zavrieť</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
-  <div class="cmodal cmodal--edit" id="adminScheduleModal" hidden role="dialog" aria-modal="true" aria-labelledby="schedModalTitle">
-    <div class="cmodal__backdrop" data-sched-close></div>
+  <dialog class="cmodal cmodal--edit" id="adminScheduleModal" aria-labelledby="schedModalTitle">
     <div class="cmodal__panel cmodal__panel--edit">
       <div class="cmodal__head">
         <h3 class="cmodal__title" id="schedModalTitle">Otváracia doba, voľno a oznam</h3>
@@ -405,10 +409,10 @@
         </div>
       </form>
     </div>
-  </div>
+  </dialog>
 
-  <script src="js/data.js?v=57"></script>
-  <script type="module" src="js/admin.js?v=59"></script>
+  <script defer src="js/data.js?v=57"></script>
+  <script type="module" src="js/admin.js?v=60"></script>
 </body>
 
 </html>
