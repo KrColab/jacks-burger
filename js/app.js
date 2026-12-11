@@ -423,8 +423,91 @@
     });
   }
 
+  /* ---------- Vianočný vzhľad (prepínateľný cez CHRISTMAS_THEME v data.js) ---------- */
+  function initChristmasTheme() {
+    const enabled = typeof CHRISTMAS_THEME !== "undefined" && Boolean(CHRISTMAS_THEME);
+    document.documentElement.classList.toggle("theme-christmas", enabled);
+    $("#xmasSnow")?.remove();
+    document.querySelectorAll(".xmas-lights, .xmas-hat").forEach((el) => el.remove());
+    if (!enabled) return;
+
+    const flakes = [
+      [4, 4, 11, -2, .55, 16], [10, 6, 14, -7, .7, -18], [16, 3, 9, -4, .45, 12],
+      [22, 7, 15, -10, .75, -22], [28, 5, 12, -1, .6, 20], [34, 4, 10, -8, .5, -14],
+      [40, 6, 13, -5, .65, 18], [46, 8, 16, -12, .75, -24], [52, 4, 11, -3, .5, 14],
+      [58, 5, 14, -9, .65, -16], [64, 3, 10, -6, .45, 18], [70, 7, 15, -11, .72, -20],
+      [76, 5, 12, -2, .6, 16], [82, 4, 10, -8, .5, -14], [88, 6, 13, -4, .68, 22],
+      [94, 5, 11, -9, .58, -18], [13, 5, 13, -12, .6, 14], [31, 7, 16, -6, .7, -16],
+      [49, 3, 10, -9, .45, 12], [67, 6, 14, -3, .64, -18], [85, 4, 11, -7, .52, 16],
+      [97, 6, 12, -5, .58, -12]
+    ];
+    const snow = document.createElement("div");
+    snow.id = "xmasSnow";
+    snow.className = "xmas-snow";
+    snow.setAttribute("aria-hidden", "true");
+    snow.innerHTML = flakes
+      .map(
+        ([x, s, d, dl, op, drift]) =>
+          `<span class="xmas-flake" style="--x:${x}%;--s:${s}px;--d:${d}s;--dl:${dl}s;--op:${op};--drift:${drift}px"></span>`
+      )
+      .join("");
+    document.body.appendChild(snow);
+
+    const nav = $(".nav");
+    if (nav) {
+      const lights = document.createElement("div");
+      lights.className = "xmas-lights";
+      lights.setAttribute("aria-hidden", "true");
+      lights.innerHTML = Array.from(
+        { length: 18 },
+        (_, i) => `<span class="xmas-bulb" style="--b-dl:-${((i * 0.37) % 2.8).toFixed(2)}s"></span>`
+      ).join("");
+      nav.appendChild(lights);
+    }
+
+    const heroArt = $(".hero__art");
+    if (heroArt) {
+      const wrap = document.createElement("div");
+      wrap.className = "xmas-hat";
+      wrap.setAttribute("aria-hidden", "true");
+      wrap.innerHTML = `<svg viewBox="0 0 260 175" xmlns="http://www.w3.org/2000/svg" focusable="false">
+        <defs>
+          <linearGradient id="xmasHatRed" x1=".15" y1="0" x2=".85" y2="1">
+            <stop offset="0" stop-color="#EF4444" />
+            <stop offset=".55" stop-color="#DC2626" />
+            <stop offset="1" stop-color="#991B1B" />
+          </linearGradient>
+          <linearGradient id="xmasHatShade" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#7F1D1D" />
+            <stop offset="1" stop-color="#450A0A" />
+          </linearGradient>
+          <linearGradient id="xmasFur" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#FFFFFF" />
+            <stop offset=".65" stop-color="#F1F5F9" />
+            <stop offset="1" stop-color="#CBD5E1" />
+          </linearGradient>
+          <radialGradient id="xmasPom" cx=".35" cy=".32" r=".68">
+            <stop offset="0" stop-color="#FFFFFF" />
+            <stop offset=".7" stop-color="#E2E8F0" />
+            <stop offset="1" stop-color="#CBD5E1" />
+          </radialGradient>
+        </defs>
+        <path d="M22 142 Q100 108 178 134 Q102 126 22 142 Z" fill="#000" opacity=".32" />
+        <path d="M36 126 C42 64, 90 18, 152 16 C198 15, 232 42, 232 76 C232 90, 224 98, 214 96 C202 93, 198 76, 186 68 C170 58, 162 84, 166 122 Z" fill="url(#xmasHatRed)" />
+        <path d="M162 122 C158 88, 168 62, 186 68 C198 74, 200 90, 212 95 C192 94, 174 88, 164 118 Z" fill="url(#xmasHatShade)" opacity=".58" />
+        <path d="M54 114 C62 66, 102 34, 152 30" stroke="#FCA5A5" stroke-opacity=".35" stroke-width="7" stroke-linecap="round" fill="none" />
+        <path d="M168 28 C196 28, 218 46, 222 68" stroke="#FCA5A5" stroke-opacity=".22" stroke-width="5" stroke-linecap="round" fill="none" />
+        <path d="M22 128 C14 116, 24 102, 38 104 C48 94, 68 94, 80 100 C94 92, 114 92, 128 100 C142 94, 162 98, 172 110 C186 114, 186 134, 172 138 C160 142, 148 136, 134 134 C114 128, 88 128, 66 134 C50 138, 34 146, 24 140 C16 136, 16 130, 22 128 Z" fill="url(#xmasFur)" />
+        <path d="M28 134 C66 118, 132 118, 170 132" stroke="#94A3B8" stroke-opacity=".24" stroke-width="3" stroke-linecap="round" fill="none" />
+        <path d="M204 94 C202 80, 214 70, 226 74 C238 70, 248 80, 244 92 C252 102, 244 116, 232 114 C222 122, 206 116, 204 104 C198 100, 200 96, 204 94 Z" fill="url(#xmasPom)" />
+      </svg>`;
+      heroArt.appendChild(wrap);
+    }
+  }
+
   /* ---------- Init ---------- */
   window.JACKS_HOURS = { getOnlineOrderWindow };
+  initChristmasTheme();
   renderNotice();
   renderAllergens();
   renderTabs();

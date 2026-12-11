@@ -1,0 +1,224 @@
+/* =====================================================================
+   Vianočný vzhľad pre Jack's Burger Delivery
+   Zapínanie / vypínanie jedným riadkom v js/data.js: const CHRISTMAS_THEME = true / false;
+   Všetky pravidlá sú viazané na triedu `html.theme-christmas`.
+   ===================================================================== */
+
+html.theme-christmas {
+  --xmas-red: #DC2626;
+  --xmas-red-deep: #991B1B;
+  --xmas-pine: #16A34A;
+  --xmas-pine-deep: #14532D;
+  --xmas-gold: #FACC15;
+  --xmas-snow: rgba(255, 255, 255, .92);
+}
+
+/* ---------- Jemné sneženie (GPU animácia, bez blokovania kliknutí) ---------- */
+.xmas-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  overflow: hidden;
+}
+.xmas-flake {
+  position: absolute;
+  top: -16px;
+  left: var(--x, 50%);
+  width: var(--s, 6px);
+  height: var(--s, 6px);
+  border-radius: 50%;
+  opacity: var(--op, .6);
+  background: radial-gradient(circle, rgba(255, 255, 255, .95) 0%, rgba(255, 255, 255, .25) 70%, transparent 100%);
+  box-shadow: 0 0 6px rgba(255, 255, 255, .35);
+  will-change: transform;
+  animation: xmasFall var(--d, 12s) linear var(--dl, 0s) infinite;
+}
+@keyframes xmasFall {
+  0% {
+    transform: translate3d(0, -16px, 0);
+  }
+  50% {
+    transform: translate3d(var(--drift, 18px), 52vh, 0);
+  }
+  100% {
+    transform: translate3d(calc(var(--drift, 18px) * -.6), calc(100vh + 24px), 0);
+  }
+}
+
+/* ---------- Vianočná reťaz svetielok na hornej lište ---------- */
+html.theme-christmas .nav {
+  overflow: visible;
+  border-bottom-color: rgba(250, 204, 21, .28);
+}
+.xmas-lights {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% - 2px);
+  height: 36px;
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-start;
+  padding: 0 18px;
+  pointer-events: none;
+  overflow: visible;
+  overflow-x: clip;
+}
+.xmas-lights::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 1px;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(22, 163, 74, .45), rgba(250, 204, 21, .4), rgba(220, 38, 38, .45));
+  opacity: .65;
+}
+.xmas-bulb {
+  position: relative;
+  width: 7px;
+  height: 10px;
+  margin-top: 3px;
+  border-radius: 50% 50% 45% 45%;
+  flex: none;
+  background: var(--xmas-gold);
+  box-shadow: 0 0 6px var(--xmas-gold), 0 0 12px rgba(250, 204, 21, .45), 0 2px 22px rgba(250, 204, 21, .22);
+  animation: xmasTwinkle 2.8s ease-in-out var(--b-dl, 0s) infinite;
+}
+.xmas-bulb::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 1.5px;
+  width: 4px;
+  height: 3px;
+  border-radius: 1px;
+  background: #27272A;
+}
+.xmas-bulb:nth-child(4n+1) {
+  background: #F87171;
+  box-shadow: 0 0 6px rgba(248, 113, 113, .95), 0 0 13px rgba(220, 38, 38, .5), 0 2px 22px rgba(220, 38, 38, .25);
+}
+.xmas-bulb:nth-child(4n+2) {
+  background: #FDE047;
+  box-shadow: 0 0 6px rgba(253, 224, 71, .95), 0 0 13px rgba(250, 204, 21, .5), 0 2px 22px rgba(250, 204, 21, .24);
+}
+.xmas-bulb:nth-child(4n+3) {
+  background: #4ADE80;
+  box-shadow: 0 0 6px rgba(74, 222, 128, .9), 0 0 13px rgba(22, 163, 74, .45), 0 2px 22px rgba(22, 163, 74, .22);
+}
+.xmas-bulb:nth-child(4n) {
+  background: #E0F2FE;
+  box-shadow: 0 0 6px rgba(224, 242, 254, .9), 0 0 13px rgba(186, 230, 253, .45), 0 2px 22px rgba(186, 230, 253, .22);
+}
+@keyframes xmasTwinkle {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: .42;
+    transform: scale(.86);
+  }
+}
+
+/* ---------- Hero atmosféra a Santa čiapka na burgri ---------- */
+html.theme-christmas .hero {
+  background:
+    radial-gradient(760px 440px at 82% 8%, rgba(220, 38, 38, .22), transparent 62%),
+    radial-gradient(620px 380px at 14% 92%, rgba(22, 163, 74, .18), transparent 62%),
+    radial-gradient(520px 300px at 52% 0%, rgba(250, 204, 21, .12), transparent 65%),
+    var(--canvas);
+}
+html.theme-christmas .hero__art::before {
+  background: radial-gradient(closest-side, rgba(220, 38, 38, .42), rgba(250, 204, 21, .22) 56%, transparent 74%);
+}
+html.theme-christmas .eyebrow {
+  color: #FDE047;
+}
+html.theme-christmas .hero h1 .grad {
+  background: linear-gradient(90deg, #F87171, #FACC15, #F97316);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.xmas-hat {
+  position: absolute;
+  top: -12%;
+  left: 50%;
+  width: min(64%, 275px);
+  height: auto;
+  transform: translateX(-46%) rotate(-5deg);
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 10px 16px rgba(0, 0, 0, .55));
+  animation: xmasHatFloat 6s ease-in-out infinite;
+}
+@keyframes xmasHatFloat {
+  50% {
+    transform: translateX(-46%) translateY(-10px) rotate(-6deg);
+  }
+}
+
+/* ---------- Vianočné akcenty na kartách, menu a košíku ---------- */
+html.theme-christmas .btn--primary {
+  background: linear-gradient(135deg, #EF4444 0%, #EA580C 100%) border-box;
+  color: #fff;
+  box-shadow: 0 0 24px rgba(220, 38, 38, .38);
+}
+html.theme-christmas .btn--primary:hover {
+  box-shadow: 0 0 32px rgba(250, 204, 21, .45);
+}
+html.theme-christmas .tab[aria-selected="true"] {
+  background: linear-gradient(135deg, #DC2626 0%, #EA580C 100%);
+  color: #fff;
+  border-color: rgba(250, 204, 21, .5);
+}
+html.theme-christmas .strip {
+  border-block-color: rgba(250, 204, 21, .22);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .04) 0%, transparent 45%),
+    var(--card);
+}
+html.theme-christmas .perk__icon {
+  color: #FACC15;
+  background: rgba(220, 38, 38, .14);
+  border-color: rgba(250, 204, 21, .34);
+}
+html.theme-christmas .item:hover,
+html.theme-christmas .zone:hover {
+  border-color: rgba(250, 204, 21, .42);
+  box-shadow: 0 0 18px rgba(220, 38, 38, .18);
+}
+html.theme-christmas .card {
+  border-color: rgba(250, 204, 21, .22);
+}
+html.theme-christmas .footer {
+  border-top-color: rgba(220, 38, 38, .35);
+  background:
+    radial-gradient(560px 220px at 50% 0%, rgba(22, 163, 74, .12), transparent 70%),
+    var(--canvas);
+}
+html.theme-christmas .omodal__panel {
+  border-top: 3px solid var(--xmas-red);
+}
+
+/* ---------- Responzivita a prístupnosť ---------- */
+@media (max-width: 860px) {
+  .xmas-hat {
+    display: none;
+  }
+  .xmas-bulb:nth-child(even) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow,
+  #xmasSnow {
+    display: none !important;
+  }
+  .xmas-bulb,
+  .xmas-hat {
+    animation: none !important;
+  }
+}
