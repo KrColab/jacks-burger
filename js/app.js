@@ -156,6 +156,8 @@
     const todayYMD = bratislavaTodayYMD();
     const effToday = effectiveHoursForDate(todayYMD, day);
     const win = getOnlineOrderWindow();
+    const orderingMode = window.JACKS_ORDERING?.mode || "auto";
+    const isOrderingPaused = Boolean(window.JACKS_ORDERING?.paused || orderingMode === "off");
     const el = $("#status"), txt = $("#statusText");
     const bar = $("#barStatus"), barTxt = $("#barStatusText");
     const mirror = (cls) => {
@@ -165,9 +167,15 @@
     };
     el.classList.remove("open", "closed");
     if (effToday.open && min >= toMin(effToday.open) && min < toMin(effToday.close)) {
-      txt.textContent = win.reason === "cutoff"
-        ? `Otvorené do ${effToday.close} · online objednávky uzavreté`
-        : `Práve otvorené · online objednávky do ${win.cutoffTime}`;
+      if (isOrderingPaused) {
+        txt.textContent = "Práve otvorené · online objednávky momentálne pozastavené";
+      } else if (orderingMode === "on" && win.reason === "cutoff") {
+        txt.textContent = `Práve otvorené · online objednávky do ${effToday.close}`;
+      } else if (win.reason === "cutoff") {
+        txt.textContent = `Otvorené do ${effToday.close} · online objednávky uzavreté`;
+      } else {
+        txt.textContent = `Práve otvorené · online objednávky do ${win.cutoffTime}`;
+      }
       mirror("open");
     } else {
       const next = findNextOpening(todayYMD, day, min);
@@ -607,6 +615,7 @@
     renderHours();
     renderStatus();
   });
+  window.addEventListener("jacks:ordering-updated", renderStatus);
   $("#year").textContent = new Date().getFullYear();
 })();
 

@@ -1060,6 +1060,12 @@ function applyOrderingState() {
   const banner = $("#orderingPausedBanner");
   const textEl = $("#orderingPausedText");
   const isPaused = orderingMode === "off";
+  if (typeof window !== "undefined") {
+    window.JACKS_ORDERING = { mode: orderingMode, paused: isPaused };
+    window.dispatchEvent(
+      new CustomEvent("jacks:ordering-updated", { detail: { mode: orderingMode, paused: isPaused } })
+    );
+  }
   if (banner && textEl) {
     if (!isPaused) {
       banner.hidden = true;
