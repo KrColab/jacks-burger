@@ -8,7 +8,7 @@ import {
   getDefaultScheduleSnapshot,
   normalizeScheduleData,
   subscribeScheduleOverrides
-} from "./schedule-sync.js?v=55";
+} from "./schedule-sync.js?v=56";
 import {
   isWebBluetoothSupported,
   isPrinterConnected,
@@ -2350,10 +2350,11 @@ function renderScheduleHoursList() {
   const listEl = $("#schedHoursList");
   if (!listEl || !scheduleDraft) return;
   listEl.innerHTML = WEEK_DISPLAY_ORDER.map((dayIdx) => {
-    const h = scheduleDraft.hours[dayIdx] || { day: "", open: null, close: null };
+    const h = scheduleDraft.hours[dayIdx] || { day: "", open: null, close: null, orderClose: null };
     const isOpen = Boolean(h.open && h.close);
     const openVal = h.open || "11:00";
     const closeVal = h.close || "20:45";
+    const orderCloseVal = h.orderClose || closeVal;
     return `<div class="sched-day${!isOpen ? " is-closed" : ""}" data-day-idx="${dayIdx}">
       <span class="sched-day__name">${esc(h.day)}</span>
       <label class="sched-day__toggle">
@@ -2363,6 +2364,10 @@ function renderScheduleHoursList() {
       <input type="time" data-day-time="open" data-day-target="${dayIdx}" value="${esc(openVal)}"${!isOpen ? " disabled" : ""} aria-label="Otvorenie ${esc(h.day)}">
       <span class="sched-day__sep">–</span>
       <input type="time" data-day-time="close" data-day-target="${dayIdx}" value="${esc(closeVal)}"${!isOpen ? " disabled" : ""} aria-label="Zatvorenie ${esc(h.day)}">
+      <label class="sched-day__cutoff">
+        <span>Online do</span>
+        <input type="time" data-day-time="orderClose" data-day-target="${dayIdx}" value="${esc(orderCloseVal)}"${!isOpen ? " disabled" : ""} aria-label="Online objednávky do ${esc(h.day)}">
+      </label>
     </div>`;
   }).join("");
 }
@@ -2492,15 +2497,20 @@ async function saveSchedule(e) {
     const row = $(`#schedHoursList [data-day-idx="${dayIdx}"]`);
     const dayName = defaults.hours[dayIdx]?.day || "";
     const isOpen = Boolean(row?.querySelector(`[data-day-open="${dayIdx}"]`)?.checked);
-    if (!isOpen) return { day: dayName, open: null, close: null };
+    if (!isOpen) return { day: dayName, open: null, close: null, orderClose: null };
     const open = String(row?.querySelector('[data-day-time="open"]')?.value || "").trim();
     const close = String(row?.querySelector('[data-day-time="close"]')?.value || "").trim();
-    return { day: dayName, open, close };
+    const orderClose = String(row?.querySelector('[data-day-time="orderClose"]')?.value || "").trim() || close;
+    return { day: dayName, open, close, orderClose };
   });
 
   for (const h of cleanHours) {
     if (h.open !== null && (!h.open || !h.close || h.open >= h.close)) {
       showScheduleError(`Zadajte platný čas otvorenia a zatvorenia pre ${h.day} (otvorenie musí byť skôr ako zatvorenie).`);
+      return;
+    }
+    if (h.open !== null && (!h.orderClose || h.orderClose <= h.open || h.orderClose > h.close)) {
+      showScheduleError(`Čas „Online do“ pre ${h.day} musí byť medzi otvorením (${h.open}) a zatvorením (${h.close}).`);
       return;
     }
   }
@@ -2595,21 +2605,21 @@ const fromMin = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(
 
 function effectiveHoursForDate(ymd, dayIdx, todayYMD) {
   const base = typeof HOURS !== "undefined" && Array.isArray(HOURS) ? HOURS[dayIdx] : null;
-  if (!base) return { day: "", open: null, close: null };
+  if (!base) return { day: "", open: null, close: null, orderClose: null };
   const list = typeof SPECIAL_HOURS !== "undefined" && Array.isArray(SPECIAL_HOURS) ? SPECIAL_HOURS : [];
   for (const s of list) {
     if (!s) continue;
     const match = s.date ? s.date === ymd : (s.from || s.to) && (!s.from || ymd >= s.from) && (!s.to || ymd <= s.to);
-    if (match) return { day: base.day, open: s.open || null, close: s.close || null };
+    if (match) return { day: base.day, open: s.open || null, close: s.close || null, orderClose: null };
   }
   const a = typeof ANNOUNCEMENT !== "undefined" ? ANNOUNCEMENT : null;
   if (a && a.enabled && a.type === "closed") {
     const noticeMatch = !a.from && !a.to
       ? ymd === todayYMD
       : (!a.from || ymd >= a.from) && (!a.to || ymd <= a.to);
-    if (noticeMatch) return { day: base.day, open: null, close: null };
+    if (noticeMatch) return { day: base.day, open: null, close: null, orderClose: null };
   }
-  return { day: base.day, open: base.open, close: base.close };
+  return { day: base.day, open: base.open, close: base.close, orderClose: base.orderClose || null };
 }
 
 function getScheduleOrderState(nowDate = new Date()) {
@@ -2624,14 +2634,18 @@ function getScheduleOrderState(nowDate = new Date()) {
   if (effToday.open && effToday.close) {
     const openMin = toMin(effToday.open);
     const closeMin = toMin(effToday.close);
-    const cutoffMin = Math.max(openMin, closeMin - cutoff);
+    const rawCutoffMin = effToday.orderClose
+      ? Math.min(closeMin, toMin(effToday.orderClose))
+      : closeMin - cutoff;
+    const cutoffMin = Math.max(openMin, rawCutoffMin);
     const cutoffTime = fromMin(cutoffMin);
+    const effectiveCutoff = Math.max(0, closeMin - cutoffMin);
 
     if (min >= openMin && min < cutoffMin) {
-      return { open: true, reason: "open", cutoffTime, cutoffMinutes: cutoff, nextLabel: "" };
+      return { open: true, reason: "open", cutoffTime, cutoffMinutes: effectiveCutoff, nextLabel: "" };
     }
     if (min >= cutoffMin && min < closeMin) {
-      return { open: false, reason: "cutoff", cutoffTime, cutoffMinutes: cutoff, nextLabel: "" };
+      return { open: false, reason: "cutoff", cutoffTime, cutoffMinutes: effectiveCutoff, nextLabel: "" };
     }
   }
 
@@ -3215,6 +3229,9 @@ $("#adminScheduleModal").addEventListener("change", (e) => {
         : null;
       scheduleDraft.hours[dayIdx].close = isOpen
         ? row?.querySelector('[data-day-time="close"]')?.value || "20:45"
+        : null;
+      scheduleDraft.hours[dayIdx].orderClose = isOpen
+        ? row?.querySelector('[data-day-time="orderClose"]')?.value || scheduleDraft.hours[dayIdx].close
         : null;
     }
   }

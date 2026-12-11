@@ -23,16 +23,26 @@ function isValidYMD(val) {
   return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
 }
 
-function cloneHours(arr) {
+function cloneHours(arr, fallbackArr = null) {
   return Array.from({ length: 7 }, (_, i) => {
     const src = Array.isArray(arr) ? arr[i] : null;
+    const fb = Array.isArray(fallbackArr) ? fallbackArr[i] : null;
     const open = isValidTime(src?.open) ? src.open : null;
     const close = isValidTime(src?.close) ? src.close : null;
     const validPair = open && close && open < close;
+    let orderClose = null;
+    if (validPair) {
+      if (isValidTime(src?.orderClose) && src.orderClose > open && src.orderClose <= close) {
+        orderClose = src.orderClose;
+      } else if (src?.orderClose === undefined && isValidTime(fb?.orderClose) && fb.orderClose > open) {
+        orderClose = fb.orderClose <= close ? fb.orderClose : close;
+      }
+    }
     return {
       day: typeof src?.day === "string" && src.day ? src.day : DAY_NAMES[i],
       open: validPair ? open : null,
-      close: validPair ? close : null
+      close: validPair ? close : null,
+      orderClose
     };
   });
 }
@@ -107,10 +117,11 @@ export function normalizeScheduleData(data, defaults = getDefaultScheduleSnapsho
   }
 
   const hours = Array.isArray(data.hours) && data.hours.length === 7
-    ? cloneHours(data.hours).map((item, i) => ({
+    ? cloneHours(data.hours, base.hours).map((item, i) => ({
         day: base.hours[i]?.day || DAY_NAMES[i],
         open: item.open,
-        close: item.close
+        close: item.close,
+        orderClose: item.orderClose
       }))
     : cloneHours(base.hours);
 
@@ -134,6 +145,7 @@ export function applyScheduleOverrides(data) {
       if (!HOURS[idx]) return;
       HOURS[idx].open = entry.open;
       HOURS[idx].close = entry.close;
+      HOURS[idx].orderClose = entry.orderClose;
     });
   }
 

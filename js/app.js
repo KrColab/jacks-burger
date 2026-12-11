@@ -48,13 +48,13 @@
       if (!s) continue;
       const match = s.date ? s.date === ymd : (s.from || s.to) && (!s.from || ymd >= s.from) && (!s.to || ymd <= s.to);
       if (match) {
-        return { day: base.day, open: s.open || null, close: s.close || null, note: s.note || "", isSpecial: true };
+        return { day: base.day, open: s.open || null, close: s.close || null, orderClose: null, note: s.note || "", isSpecial: true };
       }
     }
     if (isClosedByNotice(ymd)) {
-      return { day: base.day, open: null, close: null, note: "", isSpecial: true };
+      return { day: base.day, open: null, close: null, orderClose: null, note: "", isSpecial: true };
     }
-    return { day: base.day, open: base.open, close: base.close, note: "", isSpecial: false };
+    return { day: base.day, open: base.open, close: base.close, orderClose: base.orderClose || null, note: "", isSpecial: false };
   }
 
   function renderHours() {
@@ -102,8 +102,12 @@
     if (effToday.open && effToday.close) {
       const openMin = toMin(effToday.open);
       const closeMin = toMin(effToday.close);
-      const cutoffMin = Math.max(openMin, closeMin - cutoff);
+      const rawCutoffMin = effToday.orderClose
+        ? Math.min(closeMin, toMin(effToday.orderClose))
+        : closeMin - cutoff;
+      const cutoffMin = Math.max(openMin, rawCutoffMin);
       const cutoffTime = fromMin(cutoffMin);
+      const effectiveCutoff = Math.max(0, closeMin - cutoffMin);
 
       if (min >= openMin && min < cutoffMin) {
         return {
@@ -112,7 +116,7 @@
           openTime: effToday.open,
           closeTime: effToday.close,
           cutoffTime,
-          cutoffMinutes: cutoff,
+          cutoffMinutes: effectiveCutoff,
           message: ""
         };
       }
@@ -123,8 +127,8 @@
           openTime: effToday.open,
           closeTime: effToday.close,
           cutoffTime,
-          cutoffMinutes: cutoff,
-          message: `Online objednávky sa uzatvárajú ${cutoff} minút pred zatvorením (o ${cutoffTime}). Pre overenie dostupnosti zavolajte na 0951 473 213.`
+          cutoffMinutes: effectiveCutoff,
+          message: `Online objednávky sa uzatvárajú o ${cutoffTime} (${effectiveCutoff} minút pred zatvorením). Pre overenie dostupnosti zavolajte na 0951 473 213.`
         };
       }
     }

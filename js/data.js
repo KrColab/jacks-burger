@@ -241,13 +241,13 @@ const MENU = {
 
 const HOURS = [
   // index = Date.getDay(): 0 = nedeľa
-  { day: "Nedeľa", open: null, close: null },
-  { day: "Pondelok", open: "15:00", close: "20:45" },
-  { day: "Utorok", open: "15:00", close: "20:45" },
-  { day: "Streda", open: "11:00", close: "20:45" },
-  { day: "Štvrtok", open: "11:00", close: "20:45" },
-  { day: "Piatok", open: "11:00", close: "21:30" },
-  { day: "Sobota", open: "12:00", close: "21:30" }
+  { day: "Nedeľa", open: null, close: null, orderClose: null },
+  { day: "Pondelok", open: "15:00", close: "20:45", orderClose: "20:30" },
+  { day: "Utorok", open: "15:00", close: "20:45", orderClose: "20:30" },
+  { day: "Streda", open: "11:00", close: "20:45", orderClose: "20:30" },
+  { day: "Štvrtok", open: "11:00", close: "20:45", orderClose: "20:30" },
+  { day: "Piatok", open: "11:00", close: "21:30", orderClose: "21:30" },
+  { day: "Sobota", open: "12:00", close: "21:30", orderClose: "21:30" }
 ];
 
 const DELIVERY = [

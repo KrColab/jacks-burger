@@ -1760,13 +1760,24 @@
 }
 .sched-day {
   display: grid;
-  grid-template-columns: 112px 92px minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: 92px 92px minmax(0, 1fr) auto minmax(0, 1fr) minmax(136px, 1.25fr);
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
   border-radius: var(--r-sm);
   background: var(--card);
   border: 1px solid var(--border);
+}
+.sched-day__cutoff {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sched-day__cutoff span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 .sched-day.is-closed {
   opacity: .72;
@@ -1823,6 +1834,7 @@
   }
   .sched-day__name { font-size: 13.5px; }
   .sched-day__sep { display: none; }
+  .sched-day__cutoff { grid-column: 1 / -1; }
 }
 
 /* ---------- Karta odkazu v Admin dashboarde ---------- */
