@@ -800,15 +800,17 @@ function renderCart() {
   cartBtn.classList.toggle("has-items", count > 0);
 
   const barCartBtn = $("#barCartBtn");
-  const barCallBtn = $("#barCallBtn");
-  if (barCartBtn && barCallBtn) {
+  const barEmptyBtn = $("#barMenuBtn") || $("#barCallBtn");
+  const stickyFoot = $("#cartStickyFoot");
+  const stickyTotalEl = $("#cartStickyTotal");
+  if (barCartBtn && barEmptyBtn) {
     if (count > 0) {
       barCartBtn.textContent = `Košík (${count} ks · ${eur(cartTotal())})`;
       barCartBtn.hidden = false;
-      barCallBtn.hidden = true;
+      barEmptyBtn.hidden = true;
     } else {
       barCartBtn.hidden = true;
-      barCallBtn.hidden = false;
+      barEmptyBtn.hidden = false;
     }
   }
 
@@ -822,6 +824,7 @@ function renderCart() {
     listEl.innerHTML = `<div class="cart-empty"><strong>Košík je prázdny</strong>Vyberte si burger, pizzu alebo minútky z menu a kliknite na tlačidlo pri položke.</div>`;
     summaryEl.hidden = true;
     formEl.hidden = true;
+    if (stickyFoot) stickyFoot.hidden = true;
     updateModalWarnings();
     return;
   }
@@ -954,18 +957,20 @@ function renderCart() {
 
         return `
         <div class="cart-row">
-          <div class="cart-row__main">
+          <div class="cart-row__top">
             <div class="cart-row__info">
               <div class="cart-row__name">${esc(it.name)}</div>
               <div class="cart-row__sub">${subHTML}</div>
             </div>
-            <div class="cart-row__ctrl">
+            <button type="button" class="cart-row__del" data-del-idx="${idx}" aria-label="Odstrániť položku">×</button>
+          </div>
+          <div class="cart-row__bar">
+            <div class="cart-row__qty">
               <button type="button" class="qty-btn" data-qty-idx="${idx}" data-qty-d="-1" aria-label="Odobrať kus">−</button>
               <span class="qty-val">${it.qty}</span>
               <button type="button" class="qty-btn" data-qty-idx="${idx}" data-qty-d="1" aria-label="Pridať kus"${plusDisabled ? ` disabled title="Maximálne ${MAX_MEALS} jedál na objednávku"` : ""}>+</button>
-              <span class="cart-row__price">${eur(rowTotal)}</span>
-              <button type="button" class="cart-row__del" data-del-idx="${idx}" aria-label="Odstrániť položku">×</button>
             </div>
+            <span class="cart-row__price">${eur(rowTotal)}</span>
           </div>
           ${detailsHTML}
         </div>`;
@@ -1017,7 +1022,38 @@ function renderCart() {
 
   summaryEl.hidden = false;
   formEl.hidden = false;
+  if (stickyTotalEl) stickyTotalEl.textContent = eur(grandTotal);
+  if (stickyFoot) {
+    stickyFoot.hidden = false;
+    requestAnimationFrame(syncCartStickyFoot);
+  }
   updateModalWarnings();
+}
+
+function syncCartStickyFoot() {
+  const modal = $("#cartModal");
+  const foot = $("#cartStickyFoot");
+  if (!modal || !foot || foot.hidden || !modal.open) return;
+
+  const activeEl = document.activeElement;
+  const isTyping = Boolean(
+    activeEl &&
+      modal.contains(activeEl) &&
+      activeEl.matches('input:not([type="radio"]):not([type="checkbox"]), textarea, select')
+  );
+
+  const modalBody = modal.querySelector(".omodal__body");
+  const submitBtn = $("#orderSubmitBtn");
+  let submitVisible = false;
+  if (modalBody && submitBtn && !submitBtn.closest("[hidden]")) {
+    const bodyRect = modalBody.getBoundingClientRect();
+    const btnRect = submitBtn.getBoundingClientRect();
+    submitVisible = btnRect.height > 0 && btnRect.top <= bodyRect.bottom - 18;
+  }
+
+  const shouldHide = isTyping || submitVisible;
+  foot.classList.toggle("is-hidden", shouldHide);
+  foot.inert = shouldHide;
 }
 
 function applyOrderingState() {
@@ -1118,6 +1154,7 @@ function openModal(id) {
   if (id === "cartModal") renderCart();
   if (id === "ordersModal") renderMyOrders();
   if (!modal.open) modal.showModal();
+  if (id === "cartModal") requestAnimationFrame(syncCartStickyFoot);
   const heading = modal.querySelector(".omodal__title[tabindex]");
   if (heading) heading.focus({ preventScroll: true });
 }
@@ -1776,6 +1813,32 @@ function bindEvents() {
 
   $("#cartBtn").addEventListener("click", () => openModal("cartModal"));
   $("#barCartBtn")?.addEventListener("click", () => openModal("cartModal"));
+  $("#cartScrollToFormBtn")?.addEventListener("click", () => {
+    $("#orderForm")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  const cartModal = $("#cartModal");
+  const cartBody = cartModal?.querySelector(".omodal__body");
+  if (cartBody) {
+    let scrollRaf = 0;
+    cartBody.addEventListener(
+      "scroll",
+      () => {
+        if (scrollRaf) return;
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          syncCartStickyFoot();
+        });
+      },
+      { passive: true }
+    );
+  }
+  if (cartModal) {
+    cartModal.addEventListener("focusin", syncCartStickyFoot);
+    cartModal.addEventListener("focusout", () => {
+      setTimeout(syncCartStickyFoot, 80);
+    });
+  }
+  window.addEventListener("resize", syncCartStickyFoot, { passive: true });
   $("#myOrdersBtn").addEventListener("click", () => {
     // zatvor prípadne mobilné navigačné menu
     const links = $("#links"), bBtn = $("#burgerBtn");

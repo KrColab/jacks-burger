@@ -24,9 +24,9 @@
     content="Domáce burgre, pizza 36 cm a donáška po prvé dvere. Objednávky: 0951 473 213.">
   <meta property="og:image" content="https://jacksburger.sk/assets/og.jpg">
   <meta property="og:locale" content="sk_SK">
-  <link rel="stylesheet" href="css/style.css?v=20">
-  <link rel="stylesheet" href="css/order.css?v=56">
-  <link rel="stylesheet" href="css/christmas.css?v=4">
+  <link rel="stylesheet" href="css/style.css?v=21">
+  <link rel="stylesheet" href="css/order.css?v=57">
+  <link rel="stylesheet" href="css/christmas.css?v=5">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -504,7 +504,7 @@
 
   <div class="stickybar" role="complementary" aria-label="Rýchla objednávka">
     <div class="stickybar__status" id="barStatus"><span class="dot"></span><span id="barStatusText"></span></div>
-    <a class="btn btn--primary btn--sm" id="barCallBtn" href="tel:+421951473213">📞 Zavolať</a>
+    <a class="btn btn--primary btn--sm" id="barMenuBtn" href="#menu">Vybrať z menu</a>
     <button type="button" class="btn btn--primary btn--sm stickybar__cart" id="barCartBtn" hidden>Košík (0 ks · 0,00 €)</button>
   </div>
 
@@ -519,7 +519,7 @@
         </div>
       </div>
       <div class="omodal__body">
-        <div class="owarn owarn--info" id="cartTestWarn" role="status"><strong>Testovacia prevádzka:</strong> Online
+        <div class="owarn owarn--info" id="cartTestWarn" role="status" hidden><strong>Testovacia prevádzka:</strong> Online
           objednávky momentálne ešte nie sú spustené, systém slúži iba na testovanie. Objednajte prosím telefonicky na
           <a href="tel:+421951473213">0951 473 213</a>.</div>
         <div class="owarn" id="cartPausedWarn" hidden role="alert"></div>
@@ -648,6 +648,13 @@
             platby</button>
         </form>
       </div>
+      <div class="omodal__foot" id="cartStickyFoot" hidden>
+        <div class="omodal__foot-total">
+          <span>Spolu na úhradu</span>
+          <strong id="cartStickyTotal">0,00 €</strong>
+        </div>
+        <button type="button" class="btn btn--primary btn--sm omodal__foot-btn" id="cartScrollToFormBtn">Prejsť k údajom ↓</button>
+      </div>
     </div>
   </dialog>
 
@@ -669,9 +676,9 @@
 
   <div class="order-toast" id="orderToast" role="status" aria-live="polite" hidden></div>
 
-  <script defer src="js/data.js?v=57"></script>
-  <script defer src="js/app.js?v=52"></script>
-  <script type="module" src="js/order.js?v=58"></script>
+  <script defer src="js/data.js?v=58"></script>
+  <script defer src="js/app.js?v=53"></script>
+  <script type="module" src="js/order.js?v=59"></script>
 </body>
 
 </html>

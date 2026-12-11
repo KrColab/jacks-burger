@@ -5,12 +5,17 @@
    ===================================================================== */
 
 html.theme-christmas {
+  scroll-padding-top: 90px;
   --xmas-red: #DC2626;
   --xmas-red-deep: #991B1B;
   --xmas-pine: #16A34A;
   --xmas-pine-deep: #14532D;
   --xmas-gold: #FACC15;
   --xmas-snow: rgba(255, 255, 255, .92);
+}
+
+html.theme-christmas .tabs {
+  padding-top: 22px;
 }
 
 /* ---------- Jemné sneženie (GPU animácia, bez blokovania kliknutí) ---------- */
@@ -167,15 +172,18 @@ html.theme-christmas .hero h1 .grad {
 
 /* ---------- Vianočné akcenty na kartách, menu a košíku ---------- */
 html.theme-christmas .btn--primary {
-  background: linear-gradient(135deg, #EF4444 0%, #EA580C 100%) border-box;
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%) border-box;
   color: #fff;
   box-shadow: 0 0 24px rgba(220, 38, 38, .38);
 }
 html.theme-christmas .btn--primary:hover {
   box-shadow: 0 0 32px rgba(250, 204, 21, .45);
 }
+html.theme-christmas .btn--primary:active {
+  background: #991B1B border-box;
+}
 html.theme-christmas .tab[aria-selected="true"] {
-  background: linear-gradient(135deg, #DC2626 0%, #EA580C 100%);
+  background: linear-gradient(135deg, #DC2626 0%, #B91C1C 100%);
   color: #fff;
   border-color: rgba(250, 204, 21, .5);
 }

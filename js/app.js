@@ -198,7 +198,10 @@
 
   function countOf(k) {
     const c = MENU[k];
-    return c.items ? c.items.length : c.groups.reduce((a, g) => a + g.items.length, 0);
+    if (c.items) return c.items.length;
+    const standalone = c.groups.filter((g) => !g.addon);
+    const list = standalone.length ? standalone : c.groups;
+    return list.reduce((a, g) => a + g.items.length, 0);
   }
 
   function renderTabs() {
@@ -280,6 +283,7 @@
   function render() {
     const q = norm($("#q").value.trim());
     const out = $("#menuOut");
+    const wasExtraOpen = Boolean($("#extraAddonsDetails")?.open);
     let html = "";
 
     if (q) {
@@ -305,7 +309,24 @@
     if (cat.items) {
       html += `<div class="items">${cat.items.map((it, i) => itemHTML(it, cat, i, active === "burger", active, false)).join("")}</div>`;
     } else {
-      html += cat.groups.map((g) => `<h3 class="group-title">${esc(g.name)}</h3><div class="items items--compact">${g.items.map((it, i) => itemHTML(it, cat, i, false, active, !!g.addon)).join("")}</div>`).join("");
+      const renderGroup = (g) =>
+        `<h3 class="group-title">${esc(g.name)}</h3><div class="items items--compact">${g.items.map((it, i) => itemHTML(it, cat, i, false, active, !!g.addon)).join("")}</div>`;
+      const standaloneGroups = cat.groups.filter((g) => !g.addon);
+      const addonGroups = cat.groups.filter((g) => g.addon);
+      html += standaloneGroups.map(renderGroup).join("");
+      if (addonGroups.length) {
+        const addonTotal = addonGroups.reduce((sum, g) => sum + g.items.length, 0);
+        html += `
+          <details class="extra-addons" id="extraAddonsDetails"${wasExtraOpen ? " open" : ""}>
+            <summary class="extra-addons__sum">
+              <span class="extra-addons__title">Extra suroviny na burger a pizzu <small>(${addonTotal})</small></span>
+              <span class="extra-addons__hint" data-closed="Rozbaliť ponuku" data-open="Zbaliť ponuku"></span>
+            </summary>
+            <div class="extra-addons__body">
+              ${addonGroups.map(renderGroup).join("")}
+            </div>
+          </details>`;
+      }
     }
     if (cat.footer) html += footerHTML(cat.footer);
     if (active === "napoje") html += `<p class="foot-note">Alkohol predávame iba osobám starším ako 18 rokov.</p>`;

@@ -225,6 +225,21 @@ a:hover { text-decoration: underline; }
 .sauces-box__text { margin: 0; color: var(--text); font-weight: 500; font-size: 14px; }
 .note { color: var(--muted); }
 
+/* rozbaľovacia sekcia extra surovín v záložke Prílohy */
+.extra-addons { margin-top: 28px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); }
+.extra-addons__sum { cursor: pointer; list-style: none; min-height: 50px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text); font: 600 15px/20px var(--font); }
+.extra-addons__sum::-webkit-details-marker { display: none; }
+.extra-addons__title { font-family: var(--head); font-size: 18px; line-height: 22px; text-transform: uppercase; letter-spacing: .02em; color: var(--flame); }
+.extra-addons__title small { color: var(--muted); font-family: var(--font); font-size: 13px; font-weight: 500; text-transform: none; margin-left: 4px; }
+.extra-addons__hint { display: inline-flex; align-items: center; gap: 8px; flex: none; font: 600 13px/18px var(--font); color: var(--text-2); }
+.extra-addons__hint::before { content: attr(data-closed); }
+.extra-addons[open] .extra-addons__hint::before { content: attr(data-open); }
+.extra-addons__hint::after { content: "▾"; color: var(--flame); transition: transform .2s; }
+.extra-addons[open] .extra-addons__hint::after { transform: rotate(180deg); }
+.extra-addons__sum:hover .extra-addons__hint { color: #fff; }
+.extra-addons__body { padding: 4px 16px 18px; border-top: 1px solid var(--border); }
+.extra-addons__body .group-title:first-child { margin-top: 16px; }
+
 /* ---------- Alergény ---------- */
 .allergens { margin: 24px 0 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); }
 .allergens[hidden] { display: none; }
@@ -376,6 +391,10 @@ a:hover { text-decoration: underline; }
   .items--compact { grid-template-columns: 1fr; }
   .callout { flex-direction: column; align-items: flex-start; }
   .hero__cta .btn { width: 100%; }
+}
+@media (pointer: coarse) {
+  .tab { min-height: 44px; display: inline-flex; align-items: center; }
+  .stickybar .btn { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
