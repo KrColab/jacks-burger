@@ -2144,6 +2144,13 @@ function tickTimers() {
 function showView(isAdmin) {
   $("#loginView").hidden = isAdmin;
   $("#adminView").hidden = !isAdmin;
+  if (!isAdmin) {
+    const passInp = $("#loginPass");
+    if (passInp) passInp.value = "";
+    if (window.location.hash === "#dashboard") {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    }
+  }
 }
 
 if (!configured) {
@@ -2166,6 +2173,9 @@ $("#loginForm").addEventListener("submit", async (e) => {
 
   try {
     await signInWithEmailAndPassword(auth, email, pass);
+    if (window.location.hash !== "#dashboard") {
+      window.history.pushState({ view: "admin" }, "", `${window.location.pathname}${window.location.search}#dashboard`);
+    }
   } catch (err) {
     console.error("Prihlásenie zlyhalo:", err);
     errEl.textContent = "Nesprávny e-mail alebo heslo.";

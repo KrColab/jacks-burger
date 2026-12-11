@@ -470,6 +470,9 @@ $("#loginForm").addEventListener("submit", async (e) => {
   btn.textContent = "Prihlasujem…";
   try {
     await signInWithEmailAndPassword(auth, $("#loginEmail").value.trim(), $("#loginPass").value);
+    if (window.location.hash !== "#cennik") {
+      window.history.pushState({ view: "prices" }, "", `${window.location.pathname}${window.location.search}#cennik`);
+    }
   } catch (err) {
     console.error("Prihlásenie zlyhalo:", err);
     errEl.textContent = "Nesprávny e-mail alebo heslo.";
@@ -559,6 +562,11 @@ if (configured && auth) {
       if (unsubPrices) {
         unsubPrices();
         unsubPrices = null;
+      }
+      const passInp = $("#loginPass");
+      if (passInp) passInp.value = "";
+      if (window.location.hash === "#cennik") {
+        window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
       }
       showViewMode("login");
       return;
