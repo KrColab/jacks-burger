@@ -2282,21 +2282,36 @@ function updateScheduleCardSummary() {
   const el = $("#adminScheduleSummary");
   if (!el) return;
   const current = normalizeScheduleData(remoteScheduleData, getDefaultScheduleSnapshot());
-  const parts = [];
-  if (current.announcement?.enabled && current.announcement?.text) {
-    const kind =
-      current.announcement.type === "closed"
-        ? "Zatvorené"
-        : current.announcement.type === "warning"
-          ? "Upozornenie"
-          : "Oznam";
-    parts.push(`Aktívny ${kind.toLowerCase()}`);
-  } else {
-    parts.push("Oznam vypnutý");
+  const hasNotice = Boolean(current.announcement?.enabled && current.announcement?.text);
+  let noticePart = null;
+  if (hasNotice) {
+    if (current.announcement.type === "closed") {
+      noticePart = "Oznam: Zatvorené";
+    } else if (current.announcement.type === "warning") {
+      noticePart = "Aktívne upozornenie na webe";
+    } else {
+      noticePart = "Aktívny oznam na webe";
+    }
   }
   const spCount = current.specialHours.length;
-  parts.push(spCount ? `${spCount} ${spCount === 1 ? "výnimka" : spCount < 5 ? "výnimky" : "výnimiek"}` : "bez výnimiek");
-  el.textContent = `Úprava otváracích hodín, sviatkov, dovolenky a oznamu na hlavnej stránke (${parts.join(" · ")}).`;
+  const spPart =
+    spCount === 0
+      ? null
+      : spCount === 1
+        ? "1 plánovaná výnimka"
+        : spCount < 5
+          ? `${spCount} plánované výnimky`
+          : `${spCount} plánovaných výnimiek`;
+
+  if (!noticePart && !spPart) {
+    el.textContent = "Štandardné otváracie hodiny · bez aktívneho oznamu";
+  } else if (noticePart && !spPart) {
+    el.textContent = `${noticePart} · bez výnimiek`;
+  } else if (!noticePart && spPart) {
+    el.textContent = `Oznam vypnutý · ${spPart}`;
+  } else {
+    el.textContent = `${noticePart} · ${spPart}`;
+  }
 }
 
 function renderScheduleSpecialList() {

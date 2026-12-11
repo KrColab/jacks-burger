@@ -1219,9 +1219,10 @@
   position: fixed;
   inset: 0;
   z-index: 90;
-  display: grid;
-  place-items: center;
-  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
 }
 .cmodal__backdrop {
   position: fixed;
@@ -1232,7 +1233,7 @@
 .cmodal__panel {
   position: relative;
   width: min(480px, 100%);
-  max-height: calc(100dvh - 32px);
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   overflow-y: auto;
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
@@ -1248,6 +1249,8 @@
 }
 .cmodal__title {
   margin: 0;
+  min-width: 0;
+  flex: 1;
   font: 700 22px/26px var(--head);
   text-transform: uppercase;
   letter-spacing: .02em;
@@ -1308,13 +1311,14 @@
 }
 .cmodal__head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 .cmodal__close {
-  width: 32px;
-  height: 32px;
+  flex: none;
+  width: 36px;
+  height: 36px;
   border-radius: 9999px;
   border: 1px solid var(--border-strong);
   background: var(--elevated);
@@ -1859,10 +1863,17 @@
 }
 
 @media (max-width: 600px) {
-  .cmodal { padding: 10px; }
+  .cmodal {
+    align-items: flex-start;
+    padding: calc(max(env(safe-area-inset-top), 20px) + 28px) 10px calc(max(env(safe-area-inset-bottom), 14px) + 12px);
+  }
   .cmodal__panel {
     padding: 16px 14px;
-    max-height: calc(100dvh - 20px);
+    max-height: calc(100dvh - max(env(safe-area-inset-top), 20px) - max(env(safe-area-inset-bottom), 14px) - 40px);
+  }
+  .cmodal__title {
+    font-size: 18px;
+    line-height: 23px;
   }
   .egrid { grid-template-columns: 1fr; }
   .efield input,
@@ -1895,6 +1906,16 @@
   .sched-actions__reset {
     width: 100%;
     text-align: center;
+  }
+}
+
+@media (display-mode: standalone) {
+  .cmodal {
+    align-items: flex-start;
+    padding-top: calc(max(env(safe-area-inset-top), 48px) + 18px);
+  }
+  .cmodal__panel {
+    max-height: calc(100dvh - max(env(safe-area-inset-top), 48px) - max(env(safe-area-inset-bottom), 16px) - 34px);
   }
 }
 
