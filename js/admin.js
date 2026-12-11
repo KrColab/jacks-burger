@@ -5,6 +5,11 @@
 import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=48";
 import { subscribePriceOverrides, buildPriceCatalog, ensurePriceCatalogSynced } from "./prices-sync.js?v=40";
 import {
+  getDefaultScheduleSnapshot,
+  normalizeScheduleData,
+  subscribeScheduleOverrides
+} from "./schedule-sync.js?v=55";
+import {
   isWebBluetoothSupported,
   isPrinterConnected,
   getPrinterName,
@@ -54,6 +59,9 @@ let unsubSettings = null;
 let reconnectTimer = null;
 let orderingMode = "auto";
 let orderingBusy = false;
+let remoteScheduleData = null;
+let scheduleDraft = null;
+let scheduleSaving = false;
 let userRole = null; // "admin" | "staff" | null
 let pricesLoaded = false;
 let lastBeepAt = 0;
@@ -2244,11 +2252,14 @@ function fmtOrderCount(n) {
 
 function applyRoleUI() {
   const ctrl = $("#orderingModeCtrl");
+  const schedCard = $("#adminScheduleCard");
   const pricesCard = $("#adminPricesCard");
   const roleBadge = $("#roleBadge");
   const histTitle = $("#historyTitle");
   const dateFilters = $("#historyDateGroup");
   if (ctrl) ctrl.hidden = userRole !== "admin";
+  if (schedCard) schedCard.hidden = userRole !== "admin";
+  if (userRole !== "admin") closeScheduleModal();
   if (pricesCard) pricesCard.hidden = userRole !== "admin";
   if (dateFilters) dateFilters.hidden = userRole !== "admin";
   if (roleBadge) {
@@ -2261,6 +2272,296 @@ function applyRoleUI() {
   }
   if (histTitle) {
     histTitle.textContent = userRole === "staff" ? "Dnešné vybavené objednávky" : "História objednávok";
+  }
+  updateScheduleCardSummary();
+}
+
+const WEEK_DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function updateScheduleCardSummary() {
+  const el = $("#adminScheduleSummary");
+  if (!el) return;
+  const current = normalizeScheduleData(remoteScheduleData, getDefaultScheduleSnapshot());
+  const parts = [];
+  if (current.announcement?.enabled && current.announcement?.text) {
+    const kind =
+      current.announcement.type === "closed"
+        ? "Zatvorené"
+        : current.announcement.type === "warning"
+          ? "Upozornenie"
+          : "Oznam";
+    parts.push(`Aktívny ${kind.toLowerCase()}`);
+  } else {
+    parts.push("Oznam vypnutý");
+  }
+  const spCount = current.specialHours.length;
+  parts.push(spCount ? `${spCount} ${spCount === 1 ? "výnimka" : spCount < 5 ? "výnimky" : "výnimiek"}` : "bez výnimiek");
+  el.textContent = `Úprava otváracích hodín, sviatkov, dovolenky a oznamu na hlavnej stránke (${parts.join(" · ")}).`;
+}
+
+function renderScheduleSpecialList() {
+  const listEl = $("#schedSpecialList");
+  if (!listEl || !scheduleDraft) return;
+  const rows = scheduleDraft.specialHours;
+  if (!rows.length) {
+    listEl.innerHTML = `<p class="sched-special-empty">Žiadne plánované voľno ani mimoriadne zmeny otváracích hodín.</p>`;
+    return;
+  }
+  listEl.innerHTML = rows
+    .map((sp, idx) => {
+      const isCustom = Boolean(sp.open && sp.close);
+      return `<div class="sched-sp-row" data-sp-idx="${idx}">
+        <label class="efield">
+          <span>Od *</span>
+          <input type="date" data-sp-field="from" value="${esc(sp.from || "")}">
+        </label>
+        <label class="efield">
+          <span>Do</span>
+          <input type="date" data-sp-field="to" value="${esc(sp.to || sp.from || "")}">
+        </label>
+        <button type="button" class="sched-sp-row__del" data-sp-del="${idx}" aria-label="Odstrániť výnimku">×</button>
+        <label class="efield efield--mode" style="grid-column: 1 / span 2;">
+          <span>Režim</span>
+          <select data-sp-mode="${idx}">
+            <option value="closed"${!isCustom ? " selected" : ""}>Zatvorené / Voľno</option>
+            <option value="custom"${isCustom ? " selected" : ""}>Zmenená otváracia doba</option>
+          </select>
+        </label>
+        <div class="sched-sp-row__times"${!isCustom ? " hidden" : ""}>
+          <label class="efield">
+            <span>Otvorenie *</span>
+            <input type="time" data-sp-field="open" value="${esc(sp.open || "11:00")}">
+          </label>
+          <label class="efield">
+            <span>Zatvorenie *</span>
+            <input type="time" data-sp-field="close" value="${esc(sp.close || "20:00")}">
+          </label>
+        </div>
+        <label class="efield sched-sp-row__note">
+          <span>Poznámka (voliteľné)</span>
+          <input type="text" data-sp-field="note" maxlength="80" value="${esc(sp.note || "")}" placeholder="Napr. Sviatok / Dovolenka">
+        </label>
+      </div>`;
+    })
+    .join("");
+}
+
+function renderScheduleHoursList() {
+  const listEl = $("#schedHoursList");
+  if (!listEl || !scheduleDraft) return;
+  listEl.innerHTML = WEEK_DISPLAY_ORDER.map((dayIdx) => {
+    const h = scheduleDraft.hours[dayIdx] || { day: "", open: null, close: null };
+    const isOpen = Boolean(h.open && h.close);
+    const openVal = h.open || "11:00";
+    const closeVal = h.close || "20:45";
+    return `<div class="sched-day${!isOpen ? " is-closed" : ""}" data-day-idx="${dayIdx}">
+      <span class="sched-day__name">${esc(h.day)}</span>
+      <label class="sched-day__toggle">
+        <input type="checkbox" data-day-open="${dayIdx}"${isOpen ? " checked" : ""}>
+        <span>${isOpen ? "Otvorené" : "Zatvorené"}</span>
+      </label>
+      <input type="time" data-day-time="open" data-day-target="${dayIdx}" value="${esc(openVal)}"${!isOpen ? " disabled" : ""} aria-label="Otvorenie ${esc(h.day)}">
+      <span class="sched-day__sep">–</span>
+      <input type="time" data-day-time="close" data-day-target="${dayIdx}" value="${esc(closeVal)}"${!isOpen ? " disabled" : ""} aria-label="Zatvorenie ${esc(h.day)}">
+    </div>`;
+  }).join("");
+}
+
+function showScheduleError(msg) {
+  const errEl = $("#scheduleModalError");
+  if (!errEl) return;
+  if (!msg) {
+    errEl.hidden = true;
+    errEl.textContent = "";
+    return;
+  }
+  errEl.textContent = msg;
+  errEl.hidden = false;
+  errEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function openScheduleModal() {
+  if (!db || userRole !== "admin") return;
+  scheduleDraft = normalizeScheduleData(remoteScheduleData, getDefaultScheduleSnapshot());
+  const a = scheduleDraft.announcement;
+  $("#schedNoticeEnabled").checked = Boolean(a.enabled);
+  $("#schedNoticeType").value = a.type || "info";
+  $("#schedNoticeTitle").value = a.title || "";
+  $("#schedNoticeText").value = a.text || "";
+  $("#schedNoticeFrom").value = a.from || "";
+  $("#schedNoticeTo").value = a.to || "";
+  $("#schedNoticeClosable").checked = Boolean(a.closable);
+  showScheduleError("");
+  renderScheduleSpecialList();
+  renderScheduleHoursList();
+  $("#adminScheduleModal").hidden = false;
+  document.body.style.overflow = "hidden";
+}
+
+function closeScheduleModal() {
+  const modal = $("#adminScheduleModal");
+  if (!modal) return;
+  modal.hidden = true;
+  document.body.style.overflow = "";
+  scheduleDraft = null;
+}
+
+function readScheduleSpecialFromDOM() {
+  const listEl = $("#schedSpecialList");
+  if (!listEl) return [];
+  return Array.from(listEl.querySelectorAll("[data-sp-idx]")).map((row) => {
+    const mode = row.querySelector("[data-sp-mode]")?.value || "closed";
+    return {
+      from: String(row.querySelector('[data-sp-field="from"]')?.value || "").trim(),
+      to: String(row.querySelector('[data-sp-field="to"]')?.value || "").trim(),
+      mode,
+      open: String(row.querySelector('[data-sp-field="open"]')?.value || "").trim(),
+      close: String(row.querySelector('[data-sp-field="close"]')?.value || "").trim(),
+      note: String(row.querySelector('[data-sp-field="note"]')?.value || "").trim()
+    };
+  });
+}
+
+async function saveSchedule(e) {
+  e.preventDefault();
+  if (!db || userRole !== "admin" || scheduleSaving) return;
+  showScheduleError("");
+
+  const noticeEnabled = Boolean($("#schedNoticeEnabled").checked);
+  const noticeType = ["info", "warning", "closed"].includes($("#schedNoticeType").value)
+    ? $("#schedNoticeType").value
+    : "info";
+  const noticeTitle = String($("#schedNoticeTitle").value || "").trim().slice(0, 80);
+  const noticeText = String($("#schedNoticeText").value || "").trim().slice(0, 300);
+  const noticeFrom = String($("#schedNoticeFrom").value || "").trim();
+  const noticeTo = String($("#schedNoticeTo").value || "").trim();
+  const noticeClosable = Boolean($("#schedNoticeClosable").checked);
+
+  if (noticeEnabled && !noticeText) {
+    showScheduleError("Ak chcete zobraziť oznam na vrchu stránky, vyplňte text oznamu.");
+    return;
+  }
+  if (noticeFrom && noticeTo && noticeTo < noticeFrom) {
+    showScheduleError("Pri ozname nemôže byť dátum „Do“ skôr ako dátum „Od“.");
+    return;
+  }
+
+  const rawSpecial = readScheduleSpecialFromDOM();
+  if (rawSpecial.length > 40) {
+    showScheduleError("Môžete uložiť maximálne 40 výnimiek alebo termínov voľna.");
+    return;
+  }
+
+  const cleanSpecial = [];
+  for (let i = 0; i < rawSpecial.length; i += 1) {
+    const row = rawSpecial[i];
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.from)) {
+      showScheduleError(`Vo výnimke č. ${i + 1} zadajte platný začiatočný dátum „Od“.`);
+      return;
+    }
+    const resolvedTo = row.to || row.from;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(resolvedTo) || resolvedTo < row.from) {
+      showScheduleError(`Vo výnimke od ${row.from} nemôže byť dátum „Do“ skôr ako „Od“.`);
+      return;
+    }
+    if (row.mode === "custom") {
+      if (!row.open || !row.close || row.open >= row.close) {
+        showScheduleError(`Vo výnimke od ${row.from} zadajte platný čas otvorenia a zatvorenia.`);
+        return;
+      }
+      cleanSpecial.push({
+        from: row.from,
+        to: resolvedTo,
+        open: row.open,
+        close: row.close,
+        note: row.note.slice(0, 80)
+      });
+    } else {
+      cleanSpecial.push({
+        from: row.from,
+        to: resolvedTo,
+        open: null,
+        close: null,
+        note: row.note.slice(0, 80) || "Zatvorené"
+      });
+    }
+  }
+
+  const defaults = getDefaultScheduleSnapshot();
+  const cleanHours = Array.from({ length: 7 }, (_, dayIdx) => {
+    const row = $(`#schedHoursList [data-day-idx="${dayIdx}"]`);
+    const dayName = defaults.hours[dayIdx]?.day || "";
+    const isOpen = Boolean(row?.querySelector(`[data-day-open="${dayIdx}"]`)?.checked);
+    if (!isOpen) return { day: dayName, open: null, close: null };
+    const open = String(row?.querySelector('[data-day-time="open"]')?.value || "").trim();
+    const close = String(row?.querySelector('[data-day-time="close"]')?.value || "").trim();
+    return { day: dayName, open, close };
+  });
+
+  for (const h of cleanHours) {
+    if (h.open !== null && (!h.open || !h.close || h.open >= h.close)) {
+      showScheduleError(`Zadajte platný čas otvorenia a zatvorenia pre ${h.day} (otvorenie musí byť skôr ako zatvorenie).`);
+      return;
+    }
+  }
+
+  const saveBtn = $("#schedSaveBtn");
+  const resetBtn = $("#schedResetBtn");
+  scheduleSaving = true;
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = "Ukladám…";
+  }
+  if (resetBtn) resetBtn.disabled = true;
+
+  try {
+    await setDoc(doc(db, "settings", "schedule"), {
+      hours: cleanHours,
+      specialHours: cleanSpecial,
+      announcement: {
+        enabled: noticeEnabled,
+        type: noticeType,
+        title: noticeTitle,
+        text: noticeText,
+        from: noticeFrom,
+        to: noticeTo,
+        closable: noticeClosable
+      },
+      updatedAt: serverTimestamp()
+    });
+    closeScheduleModal();
+  } catch (err) {
+    console.error("Uloženie rozvrhu zlyhalo:", err);
+    showScheduleError("Rozvrh sa nepodarilo uložiť. Skontrolujte oprávnenia a Firestore pravidlá.");
+  } finally {
+    scheduleSaving = false;
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = "Uložiť zmeny";
+    }
+    if (resetBtn) resetBtn.disabled = false;
+  }
+}
+
+async function resetScheduleToDefaults() {
+  if (!db || userRole !== "admin" || scheduleSaving) return;
+  if (!window.confirm("Naozaj obnoviť pracovnú dobu, výnimky a oznam na pôvodné hodnoty?")) return;
+  showScheduleError("");
+  const saveBtn = $("#schedSaveBtn");
+  const resetBtn = $("#schedResetBtn");
+  scheduleSaving = true;
+  if (saveBtn) saveBtn.disabled = true;
+  if (resetBtn) resetBtn.disabled = true;
+  try {
+    await deleteDoc(doc(db, "settings", "schedule"));
+    closeScheduleModal();
+  } catch (err) {
+    console.error("Obnovenie rozvrhu zlyhalo:", err);
+    showScheduleError("Nepodarilo sa obnoviť predvolený rozvrh. Skontrolujte oprávnenia.");
+  } finally {
+    scheduleSaving = false;
+    if (saveBtn) saveBtn.disabled = false;
+    if (resetBtn) resetBtn.disabled = false;
   }
 }
 
@@ -2845,6 +3146,83 @@ $("#adminConfirmModal").addEventListener("click", (e) => {
   if (e.target.closest("[data-confirm-close]")) closeConfirmModal();
 });
 
+$("#openScheduleBtn").addEventListener("click", openScheduleModal);
+
+$("#adminScheduleModal").addEventListener("click", (e) => {
+  if (e.target.closest("[data-sched-close]")) {
+    closeScheduleModal();
+    return;
+  }
+  const delBtn = e.target.closest("[data-sp-del]");
+  if (delBtn && scheduleDraft) {
+    const idx = Number(delBtn.dataset.spDel);
+    const synced = readScheduleSpecialFromDOM().map((r) => ({
+      from: r.from,
+      to: r.to || r.from,
+      open: r.mode === "custom" ? (r.open || "11:00") : null,
+      close: r.mode === "custom" ? (r.close || "20:00") : null,
+      note: r.note
+    }));
+    synced.splice(idx, 1);
+    scheduleDraft.specialHours = synced;
+    renderScheduleSpecialList();
+    return;
+  }
+  if (e.target.closest("#schedAddSpecialBtn") && scheduleDraft) {
+    const synced = readScheduleSpecialFromDOM().map((r) => ({
+      from: r.from,
+      to: r.to || r.from,
+      open: r.mode === "custom" ? (r.open || "11:00") : null,
+      close: r.mode === "custom" ? (r.close || "20:00") : null,
+      note: r.note
+    }));
+    if (synced.length >= 40) {
+      showScheduleError("Môžete pridať maximálne 40 výnimiek.");
+      return;
+    }
+    const todayYMD = bratislavaTodayYMD();
+    synced.push({ from: todayYMD, to: todayYMD, open: null, close: null, note: "Zatvorené" });
+    scheduleDraft.specialHours = synced;
+    renderScheduleSpecialList();
+  }
+});
+
+$("#adminScheduleModal").addEventListener("change", (e) => {
+  if (!scheduleDraft) return;
+  const spMode = e.target.closest("[data-sp-mode]");
+  if (spMode) {
+    const row = spMode.closest("[data-sp-idx]");
+    const timesBox = row?.querySelector(".sched-sp-row__times");
+    if (timesBox) timesBox.hidden = spMode.value !== "custom";
+    return;
+  }
+  const dayCheck = e.target.closest("[data-day-open]");
+  if (dayCheck) {
+    const dayIdx = Number(dayCheck.dataset.dayOpen);
+    const row = dayCheck.closest("[data-day-idx]");
+    const isOpen = dayCheck.checked;
+    if (row) {
+      row.classList.toggle("is-closed", !isOpen);
+      const lbl = row.querySelector(".sched-day__toggle span");
+      if (lbl) lbl.textContent = isOpen ? "Otvorené" : "Zatvorené";
+      row.querySelectorAll('input[type="time"]').forEach((inp) => {
+        inp.disabled = !isOpen;
+      });
+    }
+    if (scheduleDraft.hours[dayIdx]) {
+      scheduleDraft.hours[dayIdx].open = isOpen
+        ? row?.querySelector('[data-day-time="open"]')?.value || "11:00"
+        : null;
+      scheduleDraft.hours[dayIdx].close = isOpen
+        ? row?.querySelector('[data-day-time="close"]')?.value || "20:45"
+        : null;
+    }
+  }
+});
+
+$("#scheduleForm").addEventListener("submit", saveSchedule);
+$("#schedResetBtn").addEventListener("click", resetScheduleToDefaults);
+
 $("#confirmOkBtn").addEventListener("click", async () => {
   const act = pendingConfirmAction;
   closeConfirmModal();
@@ -2853,6 +3231,10 @@ $("#confirmOkBtn").addEventListener("click", async () => {
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
+    if (!$("#adminScheduleModal").hidden) {
+      closeScheduleModal();
+      return;
+    }
     if (!$("#adminRevisionsModal").hidden) {
       closeRevisionsModal();
       return;
@@ -2931,6 +3313,11 @@ if (configured && db) {
     pricesLoaded = true;
     if (userRole === "admin") ensurePriceCatalogSynced(db);
     if (!$("#adminView").hidden) renderOrders();
+  });
+  subscribeScheduleOverrides(db, (data) => {
+    remoteScheduleData = data;
+    updateOrderingToggleUI();
+    updateScheduleCardSummary();
   });
 }
 

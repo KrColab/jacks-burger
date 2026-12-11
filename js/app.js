@@ -437,6 +437,11 @@
     render();
     renderZones();
   });
+  window.addEventListener("jacks:schedule-updated", () => {
+    renderNotice();
+    renderHours();
+    renderStatus();
+  });
   $("#year").textContent = new Date().getFullYear();
 })();
 

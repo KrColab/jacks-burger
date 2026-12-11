@@ -366,6 +366,28 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Dynamická otváracia doba, voľno a horný oznam (čítajú všetci, upravuje iba vlastník)
+    match /settings/schedule {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['hours', 'specialHours', 'announcement', 'updatedAt'])
+        && (!('hours' in request.resource.data) || (request.resource.data.hours is list && request.resource.data.hours.size() == 7))
+        && (!('specialHours' in request.resource.data) || (request.resource.data.specialHours is list && request.resource.data.specialHours.size() <= 40))
+        && (!('announcement' in request.resource.data) || (
+          request.resource.data.announcement is map
+          && request.resource.data.announcement.keys().hasOnly(['enabled', 'type', 'title', 'text', 'from', 'to', 'closable'])
+          && request.resource.data.announcement.enabled is bool
+          && request.resource.data.announcement.type in ['info', 'warning', 'closed']
+          && request.resource.data.announcement.title is string && request.resource.data.announcement.title.size() <= 80
+          && request.resource.data.announcement.text is string && request.resource.data.announcement.text.size() <= 300
+          && request.resource.data.announcement.from is string && request.resource.data.announcement.from.size() <= 10
+          && request.resource.data.announcement.to is string && request.resource.data.announcement.to.size() <= 10
+          && request.resource.data.announcement.closable is bool
+        ))
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // Serverová snímka platných cien položiek pre kontrolu objednávok na úrovni pravidiel
     match /settings/catalog {
       allow read: if isAdmin();

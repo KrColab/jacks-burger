@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="css/style.css?v=17">
-  <link rel="stylesheet" href="css/admin.css?v=53">
+  <link rel="stylesheet" href="css/admin.css?v=55">
 </head>
 
 <body class="admin-body">
@@ -172,6 +172,15 @@
         <div class="history-list" id="historyList"></div>
       </section>
 
+      <!-- Správa pracovnej doby, voľna a oznamu (len vlastník) -->
+      <section class="admin-card-link" id="adminScheduleCard" hidden>
+        <div class="admin-card-link__info">
+          <h2 class="admin-card-link__title">Otváracia doba, voľno a oznam</h2>
+          <p class="admin-card-link__desc" id="adminScheduleSummary">Úprava otváracích hodín, sviatkov, dovolenky a oznamu na hlavnej stránke.</p>
+        </div>
+        <button type="button" class="btn btn--primary btn--sm" id="openScheduleBtn">Upraviť rozvrh</button>
+      </section>
+
       <!-- Správa cien (len vlastník) -->
       <section class="admin-card-link" id="adminPricesCard" hidden>
         <div class="admin-card-link__info">
@@ -322,8 +331,84 @@
     </div>
   </div>
 
+  <div class="cmodal cmodal--edit" id="adminScheduleModal" hidden role="dialog" aria-modal="true" aria-labelledby="schedModalTitle">
+    <div class="cmodal__backdrop" data-sched-close></div>
+    <div class="cmodal__panel cmodal__panel--edit">
+      <div class="cmodal__head">
+        <h3 class="cmodal__title" id="schedModalTitle">Otváracia doba, voľno a oznam</h3>
+        <button type="button" class="cmodal__close" data-sched-close aria-label="Zavrieť rozvrh">×</button>
+      </div>
+      <form id="scheduleForm" class="eform" novalidate>
+        <div class="awarn" id="scheduleModalError" hidden role="alert"></div>
+
+        <div class="esec">
+          <div class="esec__title">Oznam na vrchu stránky a mimoriadne voľno</div>
+          <label class="sched-check">
+            <input type="checkbox" id="schedNoticeEnabled">
+            <span>Zobraziť oznam na vrchu hlavnej stránky</span>
+          </label>
+          <div class="egrid">
+            <label class="efield">
+              <span>Typ oznamu</span>
+              <select id="schedNoticeType">
+                <option value="info">Oznam (oranžový)</option>
+                <option value="warning">Upozornenie (žltý)</option>
+                <option value="closed">Zatvorené / Voľno (červený – vypne objednávky)</option>
+              </select>
+            </label>
+            <label class="efield">
+              <span>Nadpis (voliteľné)</span>
+              <input type="text" id="schedNoticeTitle" maxlength="80" placeholder="Napr. Dovolenka alebo Oznam">
+            </label>
+          </div>
+          <label class="efield">
+            <span>Text oznamu</span>
+            <textarea id="schedNoticeText" rows="2" maxlength="300" placeholder="Napr. Dnes máme z technických príčin zatvorené."></textarea>
+          </label>
+          <div class="egrid">
+            <label class="efield">
+              <span>Platí od dátumu (voliteľné)</span>
+              <input type="date" id="schedNoticeFrom">
+            </label>
+            <label class="efield">
+              <span>Platí do dátumu (voliteľné)</span>
+              <input type="date" id="schedNoticeTo">
+            </label>
+          </div>
+          <p class="sched-hint">Pri prázdnych dátumoch platí oznam typu „Zatvorené / Voľno“ iba na dnešný deň.</p>
+          <label class="sched-check">
+            <input type="checkbox" id="schedNoticeClosable">
+            <span>Návštevník môže oznam zavrieť krížikom</span>
+          </label>
+        </div>
+
+        <div class="esec">
+          <div class="sched-sec-head">
+            <div class="esec__title">Voľno a zmenené hodiny na konkrétne dátumy</div>
+            <button type="button" class="btn btn--ghost btn--sm" id="schedAddSpecialBtn">+ Pridať voľno / výnimku</button>
+          </div>
+          <div id="schedSpecialList" class="sched-special-list"></div>
+          <p class="sched-hint">Zmeny sa v týždennej tabuľke „Otváracia doba“ automaticky zobrazia počas daného týždňa.</p>
+        </div>
+
+        <div class="esec">
+          <div class="esec__title">Týždenná otváracia doba</div>
+          <div id="schedHoursList" class="sched-hours"></div>
+        </div>
+
+        <div class="cmodal__actions sched-actions">
+          <button type="button" class="btn btn--ghost btn--sm sched-actions__reset" id="schedResetBtn">Obnoviť predvolené</button>
+          <div class="sched-actions__right">
+            <button type="button" class="btn btn--ghost" data-sched-close>Zrušiť</button>
+            <button type="submit" class="btn btn--primary" id="schedSaveBtn">Uložiť zmeny</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script src="js/data.js?v=53"></script>
-  <script type="module" src="js/admin.js?v=53"></script>
+  <script type="module" src="js/admin.js?v=55"></script>
 </body>
 
 </html>

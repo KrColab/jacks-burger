@@ -4,6 +4,7 @@
 
 import { getFirebaseServices, ORDER_TIMEOUT_MS } from "./firebase-config.js?v=48";
 import { subscribePriceOverrides } from "./prices-sync.js?v=40";
+import { subscribeScheduleOverrides } from "./schedule-sync.js?v=55";
 import {
   onAuthStateChanged,
   signInAnonymously
@@ -1845,6 +1846,9 @@ if (configured && db) {
     refreshCartPricesFromMenu();
     populateCitySelect();
     renderCart();
+  });
+  subscribeScheduleOverrides(db, () => {
+    updateModalWarnings();
   });
 }
 
