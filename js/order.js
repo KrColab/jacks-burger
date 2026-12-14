@@ -603,7 +603,11 @@ function addToCart(name, price, variant, cat, deposit = 0) {
     cart.push(newItem);
   }
   saveJSON(CART_KEY, cart);
-  window.dispatchEvent(new CustomEvent("jacks:analytics", { detail: { event: "add_cart" } }));
+  window.dispatchEvent(
+    new CustomEvent("jacks:analytics", {
+      detail: { event: "add_cart", itemName: String(name || "").slice(0, 80) }
+    })
+  );
   renderCart();
   showToast(`Pridané: ${name}`);
 }

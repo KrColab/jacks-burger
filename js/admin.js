@@ -49,6 +49,7 @@ const esc = (s) =>
 const { configured, auth, db } = getFirebaseServices();
 
 const ALARM_INTERVAL_MS = 7300;
+const LIVE_VISITOR_TTL_MS = 75000;
 const MAX_ADDON_QTY = 3;
 const DEFAULT_PAUSED_MESSAGE =
   "Online objednávky sú momentálne pozastavené. Objednajte prosím telefonicky na 0951 473 213.";
@@ -56,6 +57,9 @@ const DEFAULT_PAUSED_MESSAGE =
 let allOrders = [];
 let unsubOrders = null;
 let unsubSettings = null;
+let unsubLiveVisitors = null;
+let liveVisitorDocs = [];
+let liveVisitorsTick = null;
 let reconnectTimer = null;
 let orderingMode = "auto";
 let orderingBusy = false;
@@ -2195,6 +2199,7 @@ $("#logoutBtn").addEventListener("click", async () => {
     unsubSettings();
     unsubSettings = null;
   }
+  cleanupLiveVisitors();
   initialLoaded = false;
   knownPendingIds.clear();
   userRole = null;
@@ -3308,6 +3313,64 @@ if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElemen
   }
 }
 
+function fmtPeopleWord(n) {
+  if (n === 1) return "človek";
+  if (n >= 2 && n <= 4) return "ľudia";
+  return "ľudí";
+}
+
+function renderLiveVisitors() {
+  const badge = $("#onlineVisitorsBadge");
+  const txt = $("#onlineVisitorsText");
+  if (!badge || !txt) return;
+
+  const now = Date.now();
+  let count = 0;
+  for (const item of liveVisitorDocs) {
+    const ts = item.lastActive?.toMillis ? item.lastActive.toMillis() : now;
+    if (now - ts <= LIVE_VISITOR_TTL_MS) count += 1;
+  }
+
+  txt.textContent = `Na webe: ${count} ${fmtPeopleWord(count)}`;
+  badge.classList.toggle("has-visitors", count > 0);
+}
+
+function cleanupLiveVisitors() {
+  if (unsubLiveVisitors) {
+    unsubLiveVisitors();
+    unsubLiveVisitors = null;
+  }
+  if (liveVisitorsTick) {
+    clearInterval(liveVisitorsTick);
+    liveVisitorsTick = null;
+  }
+  liveVisitorDocs = [];
+  renderLiveVisitors();
+}
+
+function subscribeLiveVisitors() {
+  if (!db) return;
+  if (unsubLiveVisitors) {
+    unsubLiveVisitors();
+    unsubLiveVisitors = null;
+  }
+  if (liveVisitorsTick) {
+    clearInterval(liveVisitorsTick);
+    liveVisitorsTick = null;
+  }
+  unsubLiveVisitors = onSnapshot(
+    collection(db, "stats_live"),
+    (snap) => {
+      liveVisitorDocs = snap.docs.map((d) => d.data());
+      renderLiveVisitors();
+    },
+    (err) => {
+      console.warn("Načítanie aktuálnych návštevníkov zlyhalo:", err);
+    }
+  );
+  liveVisitorsTick = setInterval(renderLiveVisitors, 10000);
+}
+
 if (configured && auth) {
   onAuthStateChanged(auth, async (user) => {
     const errEl = $("#loginError");
@@ -3323,6 +3386,7 @@ if (configured && auth) {
         unsubSettings();
         unsubSettings = null;
       }
+      cleanupLiveVisitors();
       applyRoleUI();
       updateSoundBtn();
       showView(false);
@@ -3344,6 +3408,7 @@ if (configured && auth) {
       resolvingIds.clear();
       lastBeepAt = 0;
       userRole = null;
+      cleanupLiveVisitors();
       applyRoleUI();
       updateSoundBtn();
       errEl.textContent = "Tento účet nemá oprávnenie do správy objednávok.";
@@ -3362,6 +3427,7 @@ if (configured && auth) {
     updateOrderingToggleUI();
     subscribeOrderingSettings();
     subscribeOrders();
+    subscribeLiveVisitors();
     if (userRole === "admin" && pricesLoaded) {
       ensurePriceCatalogSynced(db);
     }
@@ -3404,6 +3470,7 @@ document.addEventListener("visibilitychange", () => {
     }
     subscribeOrderingSettings();
   }
+  if (!unsubLiveVisitors || elapsed > 10000) subscribeLiveVisitors();
   if (!isPrinterConnected()) {
     tryAutoReconnectPrinter().catch(() => {});
   }
@@ -3414,6 +3481,7 @@ window.addEventListener("online", () => {
   if (auth?.currentUser && !auth.currentUser.isAnonymous) {
     subscribeOrders();
     if (!unsubSettings) subscribeOrderingSettings();
+    if (!unsubLiveVisitors) subscribeLiveVisitors();
   }
 });
 

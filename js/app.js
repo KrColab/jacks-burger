@@ -395,10 +395,10 @@
   }
 
   function emitTabAnalytics(tabKey) {
-    if (tabKey !== "burger" && tabKey !== "pizza") return;
+    if (!KEYS.includes(tabKey)) return;
     window.dispatchEvent(
       new CustomEvent("jacks:analytics", {
-        detail: { event: tabKey === "pizza" ? "tab_pizza" : "tab_burger" }
+        detail: { event: "tab_view", tab: tabKey }
       })
     );
   }

@@ -31,12 +31,16 @@ const LOGIN_COOLDOWN_MS = 60000;
 const { configured, auth, db } = getFirebaseServices();
 
 let activePeriod = "today";
+let activeSessionFilter = "all";
+let sessionsLimit = 30;
 let isAdmin = false;
 let unsubLive = null;
 let unsubToday = null;
+let unsubTodaySessions = null;
 let liveTickTimer = null;
 let cachedLiveDocs = [];
 let cachedDailyDocs = [];
+let cachedSessions = [];
 let failedAttempts = 0;
 let lockUntil = 0;
 
@@ -54,11 +58,6 @@ function addDaysYMD(ymd, delta) {
 function fmtShortDate(ymd) {
   const [y, m, d] = ymd.split("-").map(Number);
   return `${d}. ${m}. ${y}`;
-}
-
-function fmtPct(part, total) {
-  if (!total || total <= 0) return "0,0 %";
-  return `${((part / total) * 100).toFixed(1).replace(".", ",")} %`;
 }
 
 function pctNum(part, total) {
@@ -204,10 +203,8 @@ function renderDashboard() {
   $("#kpiPageviewsSub").textContent = `${pvPerSess} zobrazenia / návšteva`;
 
   $("#kpiOrders").textContent = String(agg.ev_order_submit);
-  $("#kpiOrderConv").textContent = `konverzia ${fmtPct(agg.ev_order_submit, agg.sessions)}`;
 
   $("#kpiCalls").textContent = String(agg.ev_call_click);
-  $("#kpiCallConv").textContent = `${fmtPct(agg.ev_call_click, agg.sessions)} návštev`;
 
   // Hodinová špička (00–23)
   const maxH = Math.max(0, ...agg.hours);
@@ -251,7 +248,7 @@ function renderDashboard() {
       <div class="stats-bar-row">
         <div class="stats-bar-row__top">
           <span class="stats-bar-row__name">${esc(s.name)}</span>
-          <span class="stats-bar-row__val">${s.val} <small>(${fmtPct(s.val, srcTotal)})</small></span>
+          <span class="stats-bar-row__val">${s.val}</span>
         </div>
         <div class="stats-track"><div class="stats-fill" style="width:${pctNum(s.val, srcTotal)}%"></div></div>
       </div>`
@@ -272,12 +269,10 @@ function renderDashboard() {
         <div class="stats-dev-card">
           <div class="stats-dev-card__top"><span class="stats-dev-dot stats-dev-dot--mob"></span>Mobil</div>
           <div class="stats-dev-card__val">${agg.dev_mobile}</div>
-          <div class="stats-dev-card__pct">${fmtPct(agg.dev_mobile, devTotal)}</div>
         </div>
         <div class="stats-dev-card">
           <div class="stats-dev-card__top"><span class="stats-dev-dot stats-dev-dot--desk"></span>Počítač</div>
           <div class="stats-dev-card__val">${agg.dev_desktop}</div>
-          <div class="stats-dev-card__pct">${fmtPct(agg.dev_desktop, devTotal)}</div>
         </div>
       </div>
     </div>`;
@@ -290,7 +285,6 @@ function renderDashboard() {
       title: "1. Návštevy webu (relácie)",
       detail: `${agg.pageviews} zobrazení stránky`,
       val: agg.sessions,
-      pct: baseSessions > 0 ? "100,0 %" : "0,0 %",
       bar: baseSessions > 0 ? 100 : 0,
       isCall: false
     },
@@ -298,7 +292,6 @@ function renderDashboard() {
       title: "2. Kliknutie na Pizza / Burgre",
       detail: `Pizza: ${agg.ev_tab_pizza}× · Burgre: ${agg.ev_tab_burger}×`,
       val: menuClicks,
-      pct: fmtPct(menuClicks, baseSessions),
       bar: pctNum(menuClicks, baseSessions),
       isCall: false
     },
@@ -306,7 +299,6 @@ function renderDashboard() {
       title: "3. Pridané do košíka",
       detail: "vloženie jedla alebo nápoja",
       val: agg.ev_add_cart,
-      pct: fmtPct(agg.ev_add_cart, baseSessions),
       bar: pctNum(agg.ev_add_cart, baseSessions),
       isCall: false
     },
@@ -314,7 +306,6 @@ function renderDashboard() {
       title: "4. Odoslaná online objednávka",
       detail: "dokončený checkout",
       val: agg.ev_order_submit,
-      pct: fmtPct(agg.ev_order_submit, baseSessions),
       bar: pctNum(agg.ev_order_submit, baseSessions),
       isCall: false
     },
@@ -322,7 +313,6 @@ function renderDashboard() {
       title: "Telefonické objednávky (klik na „Zavolať“)",
       detail: "kliknutie na telefónne číslo 0951 473 213",
       val: agg.ev_call_click,
-      pct: fmtPct(agg.ev_call_click, baseSessions),
       bar: pctNum(agg.ev_call_click, baseSessions),
       isCall: true
     }
@@ -337,7 +327,7 @@ function renderDashboard() {
             <span class="stats-funnel-step__title">${esc(st.title)}</span>
             <span class="stats-funnel-step__detail">${esc(st.detail)}</span>
           </div>
-          <div class="stats-funnel-step__nums">${st.val}<span>(${st.pct})</span></div>
+          <div class="stats-funnel-step__nums">${st.val}</div>
         </div>
         <div class="stats-track"><div class="stats-fill" style="width:${st.bar}%"></div></div>
       </div>`
@@ -370,6 +360,141 @@ function renderDashboard() {
   } else {
     tableCard.hidden = true;
   }
+
+  renderSessions();
+}
+
+const TAB_LABELS = {
+  burger: "Burgre",
+  pizza: "Pizza",
+  minutky: "Minútky",
+  prilohy: "Prílohy",
+  napoje: "Nápoje"
+};
+
+const SOURCE_LABELS = {
+  google: "Google",
+  facebook: "Facebook",
+  instagram: "Instagram",
+  direct: "Priamo"
+};
+
+function fmtVisitTime(sess, showDate) {
+  const ts = sess.lastSeenAt?.toMillis ? sess.lastSeenAt.toMillis() : sess.startedAt?.toMillis ? sess.startedAt.toMillis() : 0;
+  if (ts > 0) {
+    return new Intl.DateTimeFormat("sk-SK", {
+      timeZone: "Europe/Bratislava",
+      ...(showDate ? { day: "numeric", month: "numeric" } : {}),
+      hour: "2-digit",
+      minute: "2-digit"
+    }).format(new Date(ts));
+  }
+  return showDate && sess.date ? fmtShortDate(sess.date) : "—";
+}
+
+function summarizeCartItems(items) {
+  const counts = new Map();
+  (items || []).forEach((name) => {
+    const clean = String(name || "").trim();
+    if (!clean) return;
+    counts.set(clean, (counts.get(clean) || 0) + 1);
+  });
+  return Array.from(counts.entries()).map(([name, qty]) => (qty > 1 ? `${qty}× ${name}` : name));
+}
+
+function visitStatus(sess) {
+  const hasCart = Array.isArray(sess.cartItems) && sess.cartItems.length > 0;
+  if (sess.ordered) return { label: "Odoslaná objednávka", cls: "sess-badge--ordered" };
+  if (hasCart && sess.called) return { label: "Košík + Zavolať", cls: "sess-badge--called" };
+  if (hasCart) return { label: "Nedokončený košík", cls: "sess-badge--cart" };
+  if (sess.called) return { label: "Klik na zavolať", cls: "sess-badge--called" };
+  return { label: "Iba prezeral menu", cls: "sess-badge--browse" };
+}
+
+function renderSessions() {
+  const listEl = $("#sessionsList");
+  const sumEl = $("#sessionsSummary");
+  const moreBtn = $("#sessionsMoreBtn");
+  if (!listEl) return;
+
+  const bounds = getPeriodBounds(activePeriod);
+  const showDate = activePeriod === "7d" || activePeriod === "month";
+
+  const allInBounds = cachedSessions
+    .filter((s) => s.date >= bounds.start && s.date <= bounds.end)
+    .sort((a, b) => {
+      const ta = a.lastSeenAt?.toMillis ? a.lastSeenAt.toMillis() : a.startedAt?.toMillis ? a.startedAt.toMillis() : 0;
+      const tb = b.lastSeenAt?.toMillis ? b.lastSeenAt.toMillis() : b.startedAt?.toMillis ? b.startedAt.toMillis() : 0;
+      return tb - ta;
+    });
+
+  const filtered = allInBounds.filter((s) => {
+    const hasCart = Array.isArray(s.cartItems) && s.cartItems.length > 0;
+    if (activeSessionFilter === "cart") return hasCart;
+    if (activeSessionFilter === "ordered") return Boolean(s.ordered);
+    if (activeSessionFilter === "called") return Boolean(s.called);
+    if (activeSessionFilter === "browse") return !s.ordered && !s.called && !hasCart;
+    return true;
+  });
+
+  if (sumEl) {
+    sumEl.textContent = allInBounds.length
+      ? `Zobrazených ${Math.min(filtered.length, sessionsLimit)} z ${filtered.length} návštev (bez mena, IP a cookies)`
+      : "Zatiaľ bez zaznamenaných jednotlivých návštev v tomto období";
+  }
+
+  if (!filtered.length) {
+    listEl.innerHTML = `<p class="stats-sess__empty">Pre vybraný filter zatiaľ nie sú žiadne návštevy.</p>`;
+    if (moreBtn) moreBtn.hidden = true;
+    return;
+  }
+
+  const slice = filtered.slice(0, sessionsLimit);
+  listEl.innerHTML = slice
+    .map((s) => {
+      const st = visitStatus(s);
+      const timeTxt = fmtVisitTime(s, showDate);
+      const devTxt = s.device === "mobile" ? "Mobil" : "Počítač";
+      const srcTxt = SOURCE_LABELS[s.source] || "Priamo";
+      const pv = Number(s.pageviews || 1);
+      const pvTxt = pv === 1 ? "1 zobrazenie" : pv <= 4 ? `${pv} zobrazenia` : `${pv} zobrazení`;
+
+      const tabsHtml = (Array.isArray(s.tabs) ? s.tabs : [])
+        .map((t) => `<span class="sess-chip">${esc(TAB_LABELS[t] || t)}</span>`)
+        .join("");
+
+      const cartSummary = summarizeCartItems(s.cartItems);
+      const cartHtml = cartSummary.length
+        ? `<div class="stats-sess__row"><span class="stats-sess__lbl">Do košíka:</span>${cartSummary
+            .map((item) => `<span class="sess-chip sess-chip--cart">${esc(item)}</span>`)
+            .join("")}</div>`
+        : "";
+
+      return `
+        <article class="stats-sess">
+          <div class="stats-sess__top">
+            <div class="stats-sess__meta">
+              <span class="stats-sess__time">${esc(timeTxt)}</span>
+              <span class="stats-sess__sep" aria-hidden="true">·</span>
+              <span>${esc(devTxt)}</span>
+              <span class="stats-sess__sep" aria-hidden="true">·</span>
+              <span>${esc(srcTxt)}</span>
+              <span class="stats-sess__sep" aria-hidden="true">·</span>
+              <span>${esc(pvTxt)}</span>
+            </div>
+            <span class="sess-badge ${st.cls}">${esc(st.label)}</span>
+          </div>
+          <div class="stats-sess__rows">
+            ${tabsHtml ? `<div class="stats-sess__row"><span class="stats-sess__lbl">Prezreté:</span>${tabsHtml}</div>` : ""}
+            ${cartHtml}
+          </div>
+        </article>`;
+    })
+    .join("");
+
+  if (moreBtn) {
+    moreBtn.hidden = filtered.length <= sessionsLimit;
+  }
 }
 
 async function loadPeriodData() {
@@ -381,15 +506,25 @@ async function loadPeriodData() {
     unsubToday();
     unsubToday = null;
   }
+  if (unsubTodaySessions) {
+    unsubTodaySessions();
+    unsubTodaySessions = null;
+  }
 
   try {
-    const q = query(
+    const qDaily = query(
       collection(db, "stats_daily"),
       where(documentId(), ">=", bounds.start),
       where(documentId(), "<=", bounds.end)
     );
-    const snap = await getDocs(q);
-    cachedDailyDocs = snap.docs.map((docSnap) => ({ date: docSnap.id, ...docSnap.data() }));
+    const qSess = query(
+      collection(db, "stats_sessions"),
+      where("date", ">=", bounds.start),
+      where("date", "<=", bounds.end)
+    );
+    const [dailySnap, sessSnap] = await Promise.all([getDocs(qDaily), getDocs(qSess)]);
+    cachedDailyDocs = dailySnap.docs.map((docSnap) => ({ date: docSnap.id, ...docSnap.data() }));
+    cachedSessions = sessSnap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
     renderDashboard();
     setConnState(true, "Pripojené · živé štatistiky");
 
@@ -407,6 +542,21 @@ async function loadPeriodData() {
         },
         (err) => {
           console.warn("Živá aktualizácia dnešných štatistík zlyhala:", err);
+        }
+      );
+
+      unsubTodaySessions = onSnapshot(
+        query(collection(db, "stats_sessions"), where("date", "==", todayYMD)),
+        (todaySessSnap) => {
+          const filtered = cachedSessions.filter((s) => s.date !== todayYMD);
+          todaySessSnap.docs.forEach((docSnap) => {
+            filtered.push({ id: docSnap.id, ...docSnap.data() });
+          });
+          cachedSessions = filtered;
+          renderSessions();
+        },
+        (err) => {
+          console.warn("Živá aktualizácia návštev zlyhala:", err);
         }
       );
     }
@@ -450,12 +600,17 @@ function cleanupListeners() {
     unsubToday();
     unsubToday = null;
   }
+  if (unsubTodaySessions) {
+    unsubTodaySessions();
+    unsubTodaySessions = null;
+  }
   if (liveTickTimer) {
     clearInterval(liveTickTimer);
     liveTickTimer = null;
   }
   cachedLiveDocs = [];
   cachedDailyDocs = [];
+  cachedSessions = [];
 }
 
 /* ---------- Udalosti ---------- */
@@ -502,10 +657,29 @@ $("#statsPeriodFilters").addEventListener("click", (e) => {
   const next = pill.dataset.period;
   if (!next || next === activePeriod) return;
   activePeriod = next;
+  sessionsLimit = 30;
   $("#statsPeriodFilters")
     .querySelectorAll(".filter-pill")
     .forEach((el) => el.setAttribute("aria-pressed", String(el === pill)));
   loadPeriodData();
+});
+
+$("#sessionsFilter")?.addEventListener("click", (e) => {
+  const pill = e.target.closest("[data-sfilter]");
+  if (!pill) return;
+  const next = pill.dataset.sfilter;
+  if (!next || next === activeSessionFilter) return;
+  activeSessionFilter = next;
+  sessionsLimit = 30;
+  $("#sessionsFilter")
+    .querySelectorAll(".filter-pill")
+    .forEach((el) => el.setAttribute("aria-pressed", String(el === pill)));
+  renderSessions();
+});
+
+$("#sessionsMoreBtn")?.addEventListener("click", () => {
+  sessionsLimit += 30;
+  renderSessions();
 });
 
 $("#refreshStatsBtn").addEventListener("click", loadPeriodData);

@@ -15,8 +15,8 @@
   <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
   <link rel="stylesheet" href="css/style.css?v=26">
-  <link rel="stylesheet" href="css/admin.css?v=59">
-  <link rel="stylesheet" href="css/stats.css?v=2">
+  <link rel="stylesheet" href="css/admin.css?v=60">
+  <link rel="stylesheet" href="css/stats.css?v=3">
 </head>
 
 <body class="admin-body">
@@ -136,12 +136,12 @@
         <article class="stats-kpi stats-kpi--accent">
           <span class="stats-kpi__label">Odoslané objednávky</span>
           <strong class="stats-kpi__val" id="kpiOrders">0</strong>
-          <span class="stats-kpi__sub" id="kpiOrderConv">konverzia 0,0 %</span>
+          <span class="stats-kpi__sub" id="kpiOrderConv">dokončené online objednávky</span>
         </article>
         <article class="stats-kpi">
           <span class="stats-kpi__label">Kliknutia na „Zavolať“</span>
           <strong class="stats-kpi__val" id="kpiCalls">0</strong>
-          <span class="stats-kpi__sub" id="kpiCallConv">0,0 % návštev</span>
+          <span class="stats-kpi__sub" id="kpiCallConv">kliknutia na telefónne číslo</span>
         </article>
       </section>
 
@@ -192,6 +192,25 @@
         <div class="stats-funnel" id="funnelList"></div>
       </section>
 
+      <!-- Prehľad jednotlivých návštev -->
+      <section class="stats-card" id="sessionsCard" aria-labelledby="sessionsTitle">
+        <div class="stats-card__head stats-card__head--wrap">
+          <div>
+            <h2 class="title title--sm" id="sessionsTitle">Prehľad jednotlivých návštev</h2>
+            <p class="stats-card__sub" id="sessionsSummary">Anonymný priebeh návštev za zvolené obdobie (bez mena, IP a cookies)</p>
+          </div>
+          <div class="filter-pills" id="sessionsFilter" role="group" aria-label="Filter návštev">
+            <button type="button" class="filter-pill" data-sfilter="all" aria-pressed="true">Všetky</button>
+            <button type="button" class="filter-pill" data-sfilter="cart" aria-pressed="false">S košíkom</button>
+            <button type="button" class="filter-pill" data-sfilter="ordered" aria-pressed="false">Objednali</button>
+            <button type="button" class="filter-pill" data-sfilter="called" aria-pressed="false">Zavolali</button>
+            <button type="button" class="filter-pill" data-sfilter="browse" aria-pressed="false">Iba prezerali</button>
+          </div>
+        </div>
+        <div class="stats-sessions" id="sessionsList"></div>
+        <button type="button" class="btn btn--ghost btn--sm stats-more-btn" id="sessionsMoreBtn" hidden>Zobraziť ďalšie návštevy</button>
+      </section>
+
       <!-- Denná tabuľka (pre 7d a mesiac) -->
       <section class="stats-card" id="dailyTableCard" hidden aria-labelledby="dailyTableTitle">
         <div class="stats-card__head">
@@ -224,7 +243,7 @@
   </div>
 
   <script defer src="js/data.js?v=58"></script>
-  <script type="module" src="js/stats.js?v=1"></script>
+  <script type="module" src="js/stats.js?v=3"></script>
 </body>
 
 </html>

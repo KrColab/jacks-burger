@@ -243,6 +243,36 @@
   background: rgba(239, 68, 68, .15);
   color: #FCA5A5;
 }
+.visitors-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  background: var(--elevated);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  font: 600 11.5px/15px var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.visitors-pill__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex: none;
+}
+.visitors-pill.has-visitors {
+  border-color: rgba(34, 197, 94, .48);
+  background: rgba(34, 197, 94, .12);
+  color: #86EFAC;
+}
+.visitors-pill.has-visitors .visitors-pill__dot {
+  background: var(--leaf);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, .2);
+  animation: pulse 2s infinite;
+}
 
 .admin-top__actions {
   display: flex;

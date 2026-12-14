@@ -168,6 +168,142 @@
   gap: 12px;
 }
 
+.stats-card__head--wrap {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.stats-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stats-sess {
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--canvas);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stats-sess__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.stats-sess__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-sess__time {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.stats-sess__sep {
+  color: var(--border-strong);
+}
+
+.sess-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font: 700 11px/15px var(--font);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.sess-badge--ordered {
+  background: #14532D;
+  color: #86EFAC;
+}
+
+.sess-badge--cart {
+  background: rgba(249, 115, 22, .18);
+  color: #FDBA74;
+  border: 1px solid rgba(249, 115, 22, .42);
+}
+
+.sess-badge--called {
+  background: rgba(234, 179, 8, .16);
+  color: var(--gold-soft);
+  border: 1px solid rgba(234, 179, 8, .4);
+}
+
+.sess-badge--browse {
+  background: var(--elevated);
+  color: var(--muted);
+  border: 1px solid var(--border-strong);
+}
+
+.stats-sess__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.stats-sess__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.stats-sess__lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  min-width: 72px;
+}
+
+.sess-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font: 600 12px/16px var(--font);
+}
+
+.sess-chip--cart {
+  border-color: rgba(234, 179, 8, .38);
+  background: rgba(234, 179, 8, .08);
+  color: var(--gold-soft);
+}
+
+.stats-sess__empty {
+  margin: 0;
+  padding: 20px;
+  text-align: center;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--r-md);
+  color: var(--muted);
+  font-size: 13.5px;
+}
+
+.stats-more-btn {
+  align-self: center;
+}
+
+.stats-more-btn[hidden] {
+  display: none;
+}
+
 .stats-card__head .title--sm {
   margin-bottom: 4px;
   font-size: 1.25rem;
