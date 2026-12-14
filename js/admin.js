@@ -2258,6 +2258,7 @@ function applyRoleUI() {
   const ctrl = $("#orderingModeCtrl");
   const schedCard = $("#adminScheduleCard");
   const pricesCard = $("#adminPricesCard");
+  const statsCard = $("#adminStatsCard");
   const roleBadge = $("#roleBadge");
   const histTitle = $("#historyTitle");
   const dateFilters = $("#historyDateGroup");
@@ -2265,6 +2266,7 @@ function applyRoleUI() {
   if (schedCard) schedCard.hidden = userRole !== "admin";
   if (userRole !== "admin") closeScheduleModal();
   if (pricesCard) pricesCard.hidden = userRole !== "admin";
+  if (statsCard) statsCard.hidden = userRole !== "admin";
   if (dateFilters) dateFilters.hidden = userRole !== "admin";
   if (roleBadge) {
     if (userRole === "staff") {

@@ -214,7 +214,7 @@
 
   function renderTabs() {
     $("#tabs").innerHTML = KEYS.map((k) => `
-      <button class="tab" role="tab" id="tab-${k}" data-k="${k}" aria-selected="${k === active}" aria-controls="menuOut">
+      <button class="tab" role="tab" id="tab-${k}" data-k="${k}" aria-selected="${k === active}" aria-controls="panel-${k}">
         ${esc(MENU[k].title)}<small>${countOf(k)}</small>
       </button>`).join("");
   }
@@ -288,37 +288,16 @@
     return `<div class="sauces-box"><p class="sauces-box__text">${esc(text)}</p></div>`;
   }
 
-  function render() {
-    const q = norm($("#q").value.trim());
-    const out = $("#menuOut");
-    const wasExtraOpen = Boolean($("#extraAddonsDetails")?.open);
+  function categoryPanelHTML(k, wasExtraOpen) {
+    const cat = MENU[k];
     let html = "";
-
-    if (q) {
-      // vyhľadávanie naprieč všetkými kategóriami
-      let found = 0;
-      KEYS.forEach((k) => {
-        const cat = MENU[k];
-        const all = cat.items
-          ? cat.items.map((it, i) => [it, i, false])
-          : cat.groups.flatMap((g) => g.items.map((it, i) => [it, i, !!g.addon]));
-        const hits = all.filter(([it]) => norm(it.name + " " + (it.desc || "")).includes(q));
-        if (!hits.length) return;
-        found += hits.length;
-        html += `<h3 class="group-title">${esc(cat.title)}</h3><div class="items">${hits.map(([it, i, isAddon]) => itemHTML(it, cat, i, k === "burger", k, isAddon)).join("")}</div>`;
-      });
-      out.innerHTML = found ? html : `<p class="empty">Nič sme nenašli pre „${esc($("#q").value)}“.</p>`;
-      return;
-    }
-
-    const cat = MENU[active];
     if (cat.note) html += `<p class="cat-note">${esc(cat.note)}</p>`;
     if (cat.menuInfo) html += `<div class="callout"><b>+${eur(cat.menuExtra)}</b><span>${esc(cat.menuInfo)}</span></div>`;
     if (cat.items) {
-      html += `<div class="items">${cat.items.map((it, i) => itemHTML(it, cat, i, active === "burger", active, false)).join("")}</div>`;
+      html += `<div class="items">${cat.items.map((it, i) => itemHTML(it, cat, i, k === "burger", k, false)).join("")}</div>`;
     } else {
       const renderGroup = (g) =>
-        `<h3 class="group-title">${esc(g.name)}</h3><div class="items items--compact">${g.items.map((it, i) => itemHTML(it, cat, i, false, active, !!g.addon)).join("")}</div>`;
+        `<h3 class="group-title">${esc(g.name)}</h3><div class="items items--compact">${g.items.map((it, i) => itemHTML(it, cat, i, false, k, !!g.addon)).join("")}</div>`;
       const standaloneGroups = cat.groups.filter((g) => !g.addon);
       const addonGroups = cat.groups.filter((g) => g.addon);
       html += standaloneGroups.map(renderGroup).join("");
@@ -337,13 +316,91 @@
       }
     }
     if (cat.footer) html += footerHTML(cat.footer);
-    if (active === "napoje") html += `<p class="foot-note">Alkohol predávame iba osobám starším ako 18 rokov.</p>`;
-    out.innerHTML = html;
+    if (k === "napoje") html += `<p class="foot-note">Alkohol predávame iba osobám starším ako 18 rokov.</p>`;
+    return html;
+  }
+
+  function ensurePanels() {
+    const out = $("#menuOut");
+    if (!out) return;
+    const hasAll = KEYS.every((k) => $(`#panel-${k}`, out)) && $("#panel-search", out);
+    if (hasAll) return;
+    out.innerHTML =
+      KEYS.map(
+        (k) =>
+          `<section class="menu-panel" id="panel-${k}" data-panel="${k}" role="tabpanel" aria-labelledby="tab-${k}"${k === active ? "" : ' hidden="until-found"'}></section>`
+      ).join("") +
+      `<section class="menu-panel" id="panel-search" data-panel="search" hidden></section>`;
+  }
+
+  function syncVisiblePanels() {
+    const out = $("#menuOut");
+    if (!out) return;
+    const searching = Boolean($("#q").value.trim());
+    const searchPanel = $("#panel-search", out);
+    KEYS.forEach((k) => {
+      const p = $(`#panel-${k}`, out);
+      if (!p) return;
+      if (searching) {
+        p.setAttribute("hidden", "");
+      } else if (k === active) {
+        p.removeAttribute("hidden");
+      } else {
+        p.setAttribute("hidden", "until-found");
+      }
+    });
+    if (searchPanel) {
+      if (searching) searchPanel.removeAttribute("hidden");
+      else searchPanel.setAttribute("hidden", "");
+    }
+  }
+
+  function render({ rebuild = true } = {}) {
+    ensurePanels();
+    const out = $("#menuOut");
+    const wasExtraOpen = Boolean($("#extraAddonsDetails")?.open);
+
+    if (rebuild) {
+      KEYS.forEach((k) => {
+        const panel = $(`#panel-${k}`, out);
+        if (panel) panel.innerHTML = categoryPanelHTML(k, k === "prilohy" ? wasExtraOpen : false);
+      });
+    }
+
+    const q = norm($("#q").value.trim());
+    const searchPanel = $("#panel-search", out);
+    if (q && searchPanel) {
+      // vyhľadávanie naprieč všetkými kategóriami
+      let found = 0;
+      let html = "";
+      KEYS.forEach((k) => {
+        const cat = MENU[k];
+        const all = cat.items
+          ? cat.items.map((it, i) => [it, i, false])
+          : cat.groups.flatMap((g) => g.items.map((it, i) => [it, i, !!g.addon]));
+        const hits = all.filter(([it]) => norm(it.name + " " + (it.desc || "")).includes(q));
+        if (!hits.length) return;
+        found += hits.length;
+        html += `<h3 class="group-title">${esc(cat.title)}</h3><div class="items">${hits.map(([it, i, isAddon]) => itemHTML(it, cat, i, k === "burger", k, isAddon)).join("")}</div>`;
+      });
+      searchPanel.innerHTML = found ? html : `<p class="empty">Nič sme nenašli pre „${esc($("#q").value)}“.</p>`;
+    }
+
+    syncVisiblePanels();
   }
 
   function scrollToMenuTop() {
     const t = $("#menu .title");
     if (t) t.scrollIntoView({ block: "start" }); // plynulosť a odsadenie od lišty riadi CSS (scroll-behavior, scroll-padding-top)
+  }
+
+  function emitTabAnalytics(tabKey) {
+    if (tabKey !== "burger" && tabKey !== "pizza") return;
+    window.dispatchEvent(
+      new CustomEvent("jacks:analytics", {
+        detail: { event: tabKey === "pizza" ? "tab_pizza" : "tab_burger" }
+      })
+    );
   }
 
   function bindTabs() {
@@ -354,17 +411,32 @@
       active = b.dataset.k;
       $("#q").value = "";
       renderTabs();
-      render();
+      syncVisiblePanels();
       scrollToMenuTop();
+      emitTabAnalytics(active);
     });
     tabs.addEventListener("keydown", (e) => {
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       const i = KEYS.indexOf(active);
       active = KEYS[(i + (e.key === "ArrowRight" ? 1 : KEYS.length - 1)) % KEYS.length];
-      renderTabs(); render();
+      $("#q").value = "";
+      renderTabs();
+      syncVisiblePanels();
       $("#tab-" + active).focus();
+      emitTabAnalytics(active);
     });
-    $("#q").addEventListener("input", render);
+    $("#menuOut").addEventListener("beforematch", (e) => {
+      const panel = e.target.closest(".menu-panel[data-panel]");
+      if (!panel) return;
+      const nextKey = panel.dataset.panel;
+      if (!KEYS.includes(nextKey) || nextKey === active) return;
+      active = nextKey;
+      $("#q").value = "";
+      renderTabs();
+      syncVisiblePanels();
+      emitTabAnalytics(active);
+    });
+    $("#q").addEventListener("input", () => render({ rebuild: false }));
   }
 
   /* ---------- Mobilná navigácia ---------- */

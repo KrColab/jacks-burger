@@ -603,6 +603,7 @@ function addToCart(name, price, variant, cat, deposit = 0) {
     cart.push(newItem);
   }
   saveJSON(CART_KEY, cart);
+  window.dispatchEvent(new CustomEvent("jacks:analytics", { detail: { event: "add_cart" } }));
   renderCart();
   showToast(`Pridané: ${name}`);
 }
@@ -1662,6 +1663,7 @@ async function submitOrder(e) {
       createdAt: serverTimestamp()
     });
     await batch.commit();
+    window.dispatchEvent(new CustomEvent("jacks:analytics", { detail: { event: "order_submit" } }));
     notifyNewOrderNtfy();
 
     // Okamžite pridaj lokálne (ak ešte nedorazilo z onSnapshot), aby používateľ hneď videl odpočet

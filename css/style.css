@@ -160,9 +160,10 @@ a:hover { text-decoration: underline; }
 .section { padding: clamp(48px, 7vw, 96px) 0; }
 .section--alt { background: var(--card); border-block: 1px solid var(--border); }
 .title { font-family: var(--head); font-weight: 600; color: var(--text); text-transform: uppercase; letter-spacing: .02em; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; margin: 0 0 6px; }
-.title::after { content: ""; display: block; width: 56px; height: 4px; border-radius: 4px; margin-top: 12px; background: linear-gradient(90deg, var(--flame), var(--gold)); }
+.title--split { display: flex; flex-direction: column; align-items: flex-start; }
+.title__sub { margin-top: 6px; font: 500 1rem/1.45 var(--font); text-transform: none; letter-spacing: 0; color: var(--text-2); }
 .title--sm { font-size: 1.625rem; margin-bottom: 18px; }
-.sub { color: var(--muted); margin: 14px 0 28px; max-width: 720px; }
+.sub { color: var(--muted); margin: 10px 0 26px; max-width: 720px; }
 
 /* ---------- Kategórie ---------- */
 .tabs { display: flex; gap: 10px; overflow-x: auto; padding: 8px 2px 12px; scrollbar-width: none; position: sticky; top: 68px; z-index: 20; background: var(--canvas); margin: 0 -2px; }
@@ -256,7 +257,17 @@ a:hover { text-decoration: underline; }
 .item__al b { color: var(--text-2); letter-spacing: .03em; }
 
 /* ---------- Donáška ---------- */
-.zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 28px; }
+.zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 20px; }
+.donaska-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 1.25rem; align-items: stretch; }
+.donaska-card { background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.donaska-card--story { background: radial-gradient(460px 220px at 0% 0%, rgba(249,115,22,.1), transparent 70%), var(--canvas); border-color: rgba(249,115,22,.28); }
+.donaska-card__title { margin: 0; font: 600 19px/24px var(--head); text-transform: uppercase; letter-spacing: .02em; color: var(--text); }
+.seo-copy { margin: 0; display: grid; gap: 10px; color: var(--text-2); font-size: 14.5px; line-height: 23px; }
+.seo-copy p { margin: 0; }
+.seo-copy strong { color: var(--text); }
+.donaska-pills { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; gap: 8px; }
+.donaska-pill { display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 9999px; background: var(--card); border: 1px solid rgba(234,179,8,.35); color: var(--gold-soft); font: 600 12.5px/16px var(--font); }
+.donaska-card .ticks li { font-size: 14.5px; line-height: 22px; color: var(--text-2); }
 .zone { background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 22px; transition: border-color .2s, box-shadow .2s; }
 .zone:hover { border-color: rgba(249,115,22,.4); box-shadow: var(--glow); }
 .zone__fee { font: 700 36px/1 var(--head); color: var(--gold); letter-spacing: .01em; text-transform: uppercase; }
@@ -377,7 +388,8 @@ a:hover { text-decoration: underline; }
   .strip__in { grid-template-columns: 1fr 1fr; }
   .hero__in { grid-template-columns: 1fr; }
   .hero__art { display: none; }
-  .grid2 { grid-template-columns: 1fr; }
+  .grid2,
+  .donaska-grid { grid-template-columns: 1fr; }
   .stickybar { display: flex; }
 }
 @media (max-width: 767px) {

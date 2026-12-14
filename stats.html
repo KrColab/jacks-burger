@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="sk">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Štatistiky návštevnosti | Jack´s Burger Delivery</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0F0F11">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="assets/icon-192.png">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="stylesheet" href="css/style.css?v=25">
+  <link rel="stylesheet" href="css/admin.css?v=59">
+  <link rel="stylesheet" href="css/stats.css?v=2">
+</head>
+
+<body class="admin-body">
+  <!-- Prihlasovacia obrazovka -->
+  <main class="login-wrap" id="loginView">
+    <section class="login-card">
+      <picture>
+        <source srcset="assets/logo.webp" type="image/webp">
+        <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      </picture>
+      <h1 class="login-card__title">Štatistiky webu</h1>
+      <p class="login-card__sub">Prihláste sa administrátorským účtom vlastníka.</p>
+
+      <div class="awarn" id="configWarning" hidden>
+        Firebase ešte nie je nakonfigurovaný. Doplňte údaje v <code>js/firebase-config.js</code>.
+      </div>
+
+      <form id="loginForm" class="login-form" method="post" action="stats.html" novalidate>
+        <div class="afield">
+          <label for="loginEmail">E-mail</label>
+          <input id="loginEmail" name="email" type="email" required autocomplete="username"
+            placeholder="user@example.com">
+        </div>
+        <div class="afield">
+          <label for="loginPass">Heslo</label>
+          <input id="loginPass" name="password" type="password" required autocomplete="current-password"
+            placeholder="••••••••">
+        </div>
+        <div class="awarn awarn--err" id="loginError" hidden role="alert"></div>
+        <button type="submit" class="btn btn--primary login-form__btn" id="loginSubmitBtn">Prihlásiť sa</button>
+      </form>
+
+      <a href="admin.html" class="login-card__back">← Späť na objednávky</a>
+    </section>
+  </main>
+
+  <!-- Prístup zamietnutý (napr. účet kuchyne) -->
+  <main class="login-wrap" id="forbiddenView" hidden>
+    <section class="login-card">
+      <picture>
+        <source srcset="assets/logo.webp" type="image/webp">
+        <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      </picture>
+      <h1 class="login-card__title">Prístup obmedzený</h1>
+      <p class="login-card__sub">Štatistiky návštevnosti sú dostupné iba pre účet vlastníka.</p>
+      <a href="admin.html" class="btn btn--primary login-form__btn">Späť na objednávky</a>
+    </section>
+  </main>
+
+  <!-- Dashboard štatistík -->
+  <div class="admin-shell" id="statsView" hidden>
+    <header class="admin-top">
+      <div class="wrap admin-top__in">
+        <div class="admin-top__brand">
+          <picture>
+            <source srcset="assets/logo.webp" type="image/webp">
+            <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
+          </picture>
+          <div>
+            <h1 class="admin-top__title">Štatistiky návštevnosti</h1>
+            <div class="admin-live is-live" id="statsConnState">
+              <span class="dot"></span>
+              <span id="statsConnText">Pripájam živé dáta…</span>
+            </div>
+          </div>
+        </div>
+        <div class="admin-top__actions">
+          <a href="admin.html" class="btn btn--ghost btn--sm">Objednávky</a>
+          <a href="admin-prices.html" class="btn btn--ghost btn--sm">Cenník</a>
+          <button type="button" class="btn btn--ghost btn--sm" id="refreshStatsBtn">Obnoviť</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">Odhlásiť sa</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="wrap admin-main stats-main">
+      <!-- Live online -->
+      <section class="stats-live" aria-label="Aktuálni návštevníci online">
+        <div class="stats-live__main">
+          <span class="stats-live__pulse" aria-hidden="true"></span>
+          <div class="stats-live__copy">
+            <span class="stats-live__eyebrow">Živý prehľad bez cookies</span>
+            <p class="stats-live__headline">Práve na stránke: <strong id="liveCount">0</strong> <span id="liveUnit">ľudí</span></p>
+          </div>
+        </div>
+        <div class="stats-live__meta">
+          <span class="stats-live__devices" id="liveDevices">Mobil: 0 · Počítač: 0</span>
+          <span class="stats-live__time" id="statsUpdatedAt">Aktualizované —</span>
+        </div>
+      </section>
+
+      <!-- Prepínač obdobia -->
+      <section class="stats-bar" aria-label="Filter obdobia štatistík">
+        <div class="filter-pills" id="statsPeriodFilters" role="group" aria-label="Obdobie">
+          <button type="button" class="filter-pill" data-period="today" aria-pressed="true">Dnes</button>
+          <button type="button" class="filter-pill" data-period="yesterday" aria-pressed="false">Včera</button>
+          <button type="button" class="filter-pill" data-period="7d" aria-pressed="false">Posledných 7 dní</button>
+          <button type="button" class="filter-pill" data-period="month" aria-pressed="false">Tento mesiac</button>
+        </div>
+        <span class="stats-range-lbl" id="statsRangeLabel">—</span>
+      </section>
+
+      <div class="awarn awarn--err" id="statsError" hidden role="alert"></div>
+
+      <!-- KPI karty -->
+      <section class="stats-kpis" aria-label="Kľúčové ukazovatele">
+        <article class="stats-kpi">
+          <span class="stats-kpi__label">Unikátne návštevy</span>
+          <strong class="stats-kpi__val" id="kpiSessions">0</strong>
+          <span class="stats-kpi__sub" id="kpiSessionsSub">relácie za zvolené obdobie</span>
+        </article>
+        <article class="stats-kpi">
+          <span class="stats-kpi__label">Zobrazenia stránky</span>
+          <strong class="stats-kpi__val" id="kpiPageviews">0</strong>
+          <span class="stats-kpi__sub" id="kpiPageviewsSub">0,0 zobrazenia / návšteva</span>
+        </article>
+        <article class="stats-kpi stats-kpi--accent">
+          <span class="stats-kpi__label">Odoslané objednávky</span>
+          <strong class="stats-kpi__val" id="kpiOrders">0</strong>
+          <span class="stats-kpi__sub" id="kpiOrderConv">konverzia 0,0 %</span>
+        </article>
+        <article class="stats-kpi">
+          <span class="stats-kpi__label">Kliknutia na „Zavolať“</span>
+          <strong class="stats-kpi__val" id="kpiCalls">0</strong>
+          <span class="stats-kpi__sub" id="kpiCallConv">0,0 % návštev</span>
+        </article>
+      </section>
+
+      <!-- Hodinová špička -->
+      <section class="stats-card" aria-labelledby="hourlyTitle">
+        <div class="stats-card__head">
+          <div>
+            <h2 class="title title--sm" id="hourlyTitle">Hodinová špička návštevnosti</h2>
+            <p class="stats-card__sub" id="hourlyPeakText">Kedy zákazníci najčastejšie otvárajú menu (00:00 – 23:59)</p>
+          </div>
+        </div>
+        <div class="stats-hours-wrap">
+          <div class="stats-hours" id="hourlyChart" role="img" aria-label="Graf hodinovej návštevnosti od 00 do 23 hodín"></div>
+        </div>
+      </section>
+
+      <!-- Zdroje a Zariadenia -->
+      <div class="stats-grid2">
+        <section class="stats-card" aria-labelledby="sourcesTitle">
+          <div class="stats-card__head">
+            <div>
+              <h2 class="title title--sm" id="sourcesTitle">Zdroje návštev</h2>
+              <p class="stats-card__sub">Odkiaľ zákazníci prišli na web</p>
+            </div>
+          </div>
+          <div class="stats-bars" id="sourcesList"></div>
+        </section>
+
+        <section class="stats-card" aria-labelledby="devicesTitle">
+          <div class="stats-card__head">
+            <div>
+              <h2 class="title title--sm" id="devicesTitle">Mobil vs. Počítač</h2>
+              <p class="stats-card__sub">Rozdelenie návštev podľa typu zariadenia</p>
+            </div>
+          </div>
+          <div id="devicesBox"></div>
+        </section>
+      </div>
+
+      <!-- Konverzný lievik -->
+      <section class="stats-card" aria-labelledby="funnelTitle">
+        <div class="stats-card__head">
+          <div>
+            <h2 class="title title--sm" id="funnelTitle">Štatistiky</h2>
+            <p class="stats-card__sub">Cesta od návštevy webu až po odoslanie objednávky alebo zavolanie</p>
+          </div>
+        </div>
+        <div class="stats-funnel" id="funnelList"></div>
+      </section>
+
+      <!-- Denná tabuľka (pre 7d a mesiac) -->
+      <section class="stats-card" id="dailyTableCard" hidden aria-labelledby="dailyTableTitle">
+        <div class="stats-card__head">
+          <div>
+            <h2 class="title title--sm" id="dailyTableTitle">Denný prehľad</h2>
+            <p class="stats-card__sub">Porovnanie návštevnosti a objednávok po jednotlivých dňoch</p>
+          </div>
+        </div>
+        <div class="stats-table-wrap">
+          <table class="stats-table">
+            <thead>
+              <tr>
+                <th scope="col">Dátum</th>
+                <th scope="col">Návštevy</th>
+                <th scope="col">Zobrazenia</th>
+                <th scope="col">Burgre</th>
+                <th scope="col">Pizza</th>
+                <th scope="col">Košík</th>
+                <th scope="col">Objednávky</th>
+                <th scope="col">Zavolať</th>
+              </tr>
+            </thead>
+            <tbody id="dailyTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="stats-privacy-note">Meranie prebieha 100 % anonymne bez cookies, bez ukladania IP adries a bez identifikácie osôb naprieč dňami.</p>
+    </main>
+  </div>
+
+  <script defer src="js/data.js?v=58"></script>
+  <script type="module" src="js/stats.js?v=1"></script>
+</body>
+
+</html>
