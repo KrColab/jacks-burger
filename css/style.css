@@ -257,7 +257,9 @@ a:hover { text-decoration: underline; }
 .item__al b { color: var(--text-2); letter-spacing: .03em; }
 
 /* ---------- Donáška ---------- */
-.zones { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 20px; }
+.zones { display: grid; grid-template-columns: 1fr; gap: 1rem; margin-bottom: 20px; }
+@media (min-width: 600px) { .zones { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .zones { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .donaska-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 1.25rem; align-items: stretch; }
 .donaska-card { background: var(--canvas); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
 .donaska-card--story { background: radial-gradient(460px 220px at 0% 0%, rgba(249,115,22,.1), transparent 70%), var(--canvas); border-color: rgba(249,115,22,.28); }
