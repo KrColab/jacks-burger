@@ -12,6 +12,8 @@ import {
 import {
   collection,
   doc,
+  setDoc,
+  increment,
   writeBatch,
   query,
   where,
@@ -1678,6 +1680,14 @@ async function submitOrder(e) {
     window.dispatchEvent(
       new CustomEvent("jacks:analytics", { detail: { event: "order_submit", items: orderedNames } })
     );
+    if (!window.__jacksPulseReady && db && auth?.currentUser?.isAnonymous) {
+      const ymd = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bratislava" }).format(new Date());
+      setDoc(
+        doc(db, "stats_daily", ymd),
+        { date: ymd, ev_order_submit: increment(1), updatedAt: serverTimestamp() },
+        { merge: true }
+      ).catch(() => {});
+    }
     notifyNewOrderNtfy();
 
     // Okamžite pridaj lokálne (ak ešte nedorazilo z onSnapshot), aby používateľ hneď videl odpočet

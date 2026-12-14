@@ -18,6 +18,10 @@ import {
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
+if (typeof window !== "undefined") {
+  window.__jacksPulseReady = true;
+}
+
 const SID_KEY = "jacks_sid_v1";
 const SESSION_DAY_KEY = "jacks_sv_v1";
 const SESSION_STATE_KEY = "jacks_sess_state_v1";
@@ -116,8 +120,8 @@ function classifyDevice() {
   return narrow || touchUa ? "mobile" : "desktop";
 }
 
-function loadOrCreateSessionState(ymd, source, device) {
-  const fallback = {
+function createFreshSessionState(ymd, source, device) {
+  return {
     date: ymd,
     source,
     device,
@@ -128,6 +132,10 @@ function loadOrCreateSessionState(ymd, source, device) {
     ordered: false,
     createdOnServer: false
   };
+}
+
+function loadOrCreateSessionState(ymd, source, device) {
+  const fallback = createFreshSessionState(ymd, source, device);
   try {
     const raw = sessionStorage.getItem(SESSION_STATE_KEY);
     if (!raw) return fallback;
@@ -179,6 +187,22 @@ let syncInFlight = false;
 let syncQueued = false;
 let lastHeartbeatSentAt = 0;
 
+function ensureCurrentSessionDate() {
+  const { ymd: todayYmd } = bratislavaDateAndHour();
+  if (sessionState.date === todayYmd) return;
+  const fresh = createFreshSessionState(todayYmd, sessionState.source || initialSource, sessionState.device || device);
+  fresh.pageviews = 1;
+  sessionState = fresh;
+  saveSessionState(sessionState);
+}
+
+function syncAuthFromCurrentUser() {
+  if (!currentUid && auth?.currentUser?.isAnonymous) {
+    currentUid = auth.currentUser.uid;
+    isStaffOrAdmin = false;
+  }
+}
+
 function stopHeartbeat() {
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
@@ -191,36 +215,58 @@ async function flushSessionSync() {
     clearTimeout(syncTimer);
     syncTimer = null;
   }
+  syncAuthFromCurrentUser();
   if (!configured || !db || !currentUid || isStaffOrAdmin) return;
   if (syncInFlight) {
     syncQueued = true;
     return;
   }
 
+  ensureCurrentSessionDate();
   syncInFlight = true;
   const docId = `${sessionState.date}_${sid}`;
   const ref = doc(db, "stats_sessions", docId);
-  const dynamicFields = {
-    pageviews: Math.max(1, Math.min(200, sessionState.pageviews)),
+  const safeUpdateFields = {
     tabs: sessionState.tabs.slice(0, 8),
     cartItems: sessionState.cartItems.slice(0, 20),
-    called: Boolean(sessionState.called),
-    ordered: Boolean(sessionState.ordered),
-    lastSeenAt: serverTimestamp()
+    lastSeenAt: serverTimestamp(),
+    ...(sessionState.called ? { called: true } : {}),
+    ...(sessionState.ordered ? { ordered: true } : {})
+  };
+  const updateFields = {
+    pageviews: Math.max(1, Math.min(200, sessionState.pageviews)),
+    ...safeUpdateFields
   };
   const createPayload = {
     uid: currentUid,
     date: sessionState.date,
     source: sessionState.source,
     device: sessionState.device,
-    ...dynamicFields,
-    startedAt: serverTimestamp()
+    pageviews: Math.max(1, Math.min(200, sessionState.pageviews)),
+    tabs: sessionState.tabs.slice(0, 8),
+    cartItems: sessionState.cartItems.slice(0, 20),
+    called: Boolean(sessionState.called),
+    ordered: Boolean(sessionState.ordered),
+    startedAt: serverTimestamp(),
+    lastSeenAt: serverTimestamp()
   };
+
+  async function tryUpdateWithFallback() {
+    try {
+      await updateDoc(ref, updateFields);
+    } catch (err) {
+      if (err?.code === "permission-denied") {
+        await updateDoc(ref, safeUpdateFields);
+      } else {
+        throw err;
+      }
+    }
+  }
 
   try {
     if (sessionState.createdOnServer) {
       try {
-        await updateDoc(ref, dynamicFields);
+        await tryUpdateWithFallback();
       } catch (err) {
         if (err?.code === "not-found") {
           sessionState.createdOnServer = false;
@@ -239,7 +285,7 @@ async function flushSessionSync() {
         saveSessionState(sessionState);
       } catch (err) {
         if (err?.code === "permission-denied") {
-          await updateDoc(ref, dynamicFields);
+          await tryUpdateWithFallback();
           sessionState.createdOnServer = true;
           saveSessionState(sessionState);
         } else {
@@ -259,6 +305,7 @@ async function flushSessionSync() {
 }
 
 function scheduleSessionSync(immediate = false) {
+  syncAuthFromCurrentUser();
   if (!configured || !db || !currentUid || isStaffOrAdmin) return;
   if (immediate) {
     flushSessionSync();
@@ -320,6 +367,7 @@ function trackPageviewAndSession() {
 }
 
 function sendEventField(field) {
+  syncAuthFromCurrentUser();
   if (!configured || !db || !currentUid || isStaffOrAdmin || !field) return;
   const { ymd } = bratislavaDateAndHour();
   setDoc(
@@ -336,6 +384,7 @@ function sendEventField(field) {
 function queueOrSendDailyEvent(eventKey) {
   const field = EVENT_FIELD_MAP[eventKey];
   if (!field) return;
+  syncAuthFromCurrentUser();
   const now = Date.now();
   const prev = lastEventAt.get(eventKey) || 0;
   const minGap = eventKey === "tab_burger" || eventKey === "tab_pizza" ? 600 : 250;
@@ -350,7 +399,9 @@ function queueOrSendDailyEvent(eventKey) {
 }
 
 function handleAnalyticsEvent(detail) {
+  syncAuthFromCurrentUser();
   if (isStaffOrAdmin || !detail?.event) return;
+  ensureCurrentSessionDate();
   const ev = detail.event;
 
   if (ev === "tab_view") {

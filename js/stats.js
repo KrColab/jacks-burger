@@ -16,7 +16,8 @@ import {
   documentId,
   getDocs,
   onSnapshot,
-  deleteDoc
+  deleteDoc,
+  Timestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -37,12 +38,16 @@ let isAdmin = false;
 let unsubLive = null;
 let unsubToday = null;
 let unsubTodaySessions = null;
+let unsubTodayOrders = null;
 let liveTickTimer = null;
 let cachedLiveDocs = [];
 let cachedDailyDocs = [];
 let cachedSessions = [];
+let cachedOrders = [];
 let failedAttempts = 0;
 let lockUntil = 0;
+let isPausedByVisibility = false;
+let periodLoadSeq = 0;
 
 function bratislavaTodayYMD(nowDate = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -58,6 +63,50 @@ function addDaysYMD(ymd, delta) {
 function fmtShortDate(ymd) {
   const [y, m, d] = ymd.split("-").map(Number);
   return `${d}. ${m}. ${y}`;
+}
+
+function bratislavaStartOfDayMs(ymd) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  for (let offsetH = 1; offsetH <= 2; offsetH += 1) {
+    const utcMs = Date.UTC(y, m - 1, d, 0, 0, 0) - offsetH * 3600000;
+    const probe = new Date(utcMs);
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Bratislava",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    }).formatToParts(probe);
+    const hh = Number(parts.find((p) => p.type === "hour")?.value || 0) % 24;
+    const mm = Number(parts.find((p) => p.type === "minute")?.value || 0);
+    if (bratislavaTodayYMD(probe) === ymd && hh === 0 && mm === 0) return utcMs;
+  }
+  return Date.UTC(y, m - 1, d) - 3600000;
+}
+
+function extractOrderItemNames(items) {
+  if (!Array.isArray(items)) return [];
+  return items
+    .flatMap((it) =>
+      Array.from({ length: Math.min(5, Math.max(1, Number(it?.qty || 1))) }, () =>
+        String(it?.name || "").trim().slice(0, 80)
+      )
+    )
+    .filter(Boolean)
+    .slice(0, 20);
+}
+
+function mapOrderDoc(docSnap) {
+  const d = docSnap.data() || {};
+  const ts = d.createdAt?.toMillis ? d.createdAt.toMillis() : d.expiresAt ? Number(d.expiresAt) - 300000 : 0;
+  const date = ts > 0 ? bratislavaTodayYMD(new Date(ts)) : "";
+  return {
+    id: docSnap.id,
+    date,
+    ts,
+    createdAt: d.createdAt || null,
+    customerUid: String(d.customerUid || ""),
+    items: extractOrderItemNames(d.items)
+  };
 }
 
 function pctNum(part, total) {
@@ -77,12 +126,14 @@ function showViewMode(mode) {
   $("#statsView").hidden = mode !== "stats";
 }
 
-function setConnState(live, text) {
+function setConnState(state, text) {
   const el = $("#statsConnState");
   const txt = $("#statsConnText");
   if (!el || !txt) return;
-  el.classList.toggle("is-live", live);
-  el.classList.toggle("is-err", !live);
+  const isLive = state === true || state === "live";
+  const isErr = state === false || state === "err";
+  el.classList.toggle("is-live", isLive);
+  el.classList.toggle("is-err", isErr);
   txt.textContent = text;
 }
 
@@ -191,9 +242,24 @@ function renderDashboard() {
   const bounds = getPeriodBounds(activePeriod);
   $("#statsRangeLabel").textContent = bounds.label;
 
-  const docsInBounds = cachedDailyDocs
-    .filter((d) => d.date >= bounds.start && d.date <= bounds.end)
-    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const ordersByDate = new Map();
+  for (const ord of cachedOrders) {
+    if (!ord.date || ord.date < bounds.start || ord.date > bounds.end) continue;
+    ordersByDate.set(ord.date, (ordersByDate.get(ord.date) || 0) + 1);
+  }
+
+  const dailyByDate = new Map();
+  for (const d of cachedDailyDocs) {
+    if (!d || d.date < bounds.start || d.date > bounds.end) continue;
+    dailyByDate.set(d.date, { ...d });
+  }
+  for (const [ymd, ordCount] of ordersByDate.entries()) {
+    const prev = dailyByDate.get(ymd) || { date: ymd };
+    prev.ev_order_submit = Math.max(Number(prev.ev_order_submit || 0), ordCount);
+    dailyByDate.set(ymd, prev);
+  }
+
+  const docsInBounds = Array.from(dailyByDate.values()).sort((a, b) => (a.date < b.date ? 1 : -1));
   const agg = aggregateDaily(docsInBounds);
 
   // KPI
@@ -420,13 +486,55 @@ function renderSessions() {
   const bounds = getPeriodBounds(activePeriod);
   const showDate = activePeriod === "7d" || activePeriod === "month";
 
-  const allInBounds = cachedSessions
+  const mergedSessions = cachedSessions
     .filter((s) => s.date >= bounds.start && s.date <= bounds.end)
-    .sort((a, b) => {
-      const ta = a.lastSeenAt?.toMillis ? a.lastSeenAt.toMillis() : a.startedAt?.toMillis ? a.startedAt.toMillis() : 0;
-      const tb = b.lastSeenAt?.toMillis ? b.lastSeenAt.toMillis() : b.startedAt?.toMillis ? b.startedAt.toMillis() : 0;
-      return tb - ta;
-    });
+    .map((s) => ({
+      ...s,
+      tabs: Array.isArray(s.tabs) ? [...s.tabs] : [],
+      cartItems: Array.isArray(s.cartItems) ? [...s.cartItems] : []
+    }));
+
+  for (const ord of cachedOrders) {
+    if (!ord.date || ord.date < bounds.start || ord.date > bounds.end) continue;
+    const match = ord.customerUid
+      ? mergedSessions.find((s) => s.date === ord.date && s.uid && s.uid === ord.customerUid)
+      : null;
+    if (match) {
+      match.ordered = true;
+      if (!match.cartItems.length && ord.items.length) {
+        match.cartItems = [...ord.items];
+      }
+      const existingTs = match.lastSeenAt?.toMillis
+        ? match.lastSeenAt.toMillis()
+        : match.startedAt?.toMillis
+          ? match.startedAt.toMillis()
+          : 0;
+      if (ord.ts > existingTs && ord.createdAt) {
+        match.lastSeenAt = ord.createdAt;
+      }
+    } else {
+      mergedSessions.push({
+        id: `order_${ord.id}`,
+        date: ord.date,
+        source: "unknown",
+        device: "unknown",
+        pageviews: 0,
+        tabs: [],
+        cartItems: [...ord.items],
+        called: false,
+        ordered: true,
+        startedAt: ord.createdAt,
+        lastSeenAt: ord.createdAt,
+        fromOrderFallback: true
+      });
+    }
+  }
+
+  const allInBounds = mergedSessions.sort((a, b) => {
+    const ta = a.lastSeenAt?.toMillis ? a.lastSeenAt.toMillis() : a.startedAt?.toMillis ? a.startedAt.toMillis() : 0;
+    const tb = b.lastSeenAt?.toMillis ? b.lastSeenAt.toMillis() : b.startedAt?.toMillis ? b.startedAt.toMillis() : 0;
+    return tb - ta;
+  });
 
   const filtered = allInBounds.filter((s) => {
     const hasCart = Array.isArray(s.cartItems) && s.cartItems.length > 0;
@@ -454,18 +562,30 @@ function renderSessions() {
     .map((s) => {
       const st = visitStatus(s);
       const timeTxt = fmtVisitTime(s, showDate);
-      const devTxt = s.device === "mobile" ? "Mobil" : "Počítač";
-      const srcTxt = SOURCE_LABELS[s.source] || "Priamo";
-      const pv = Number(s.pageviews || 1);
-      const pvTxt = pv === 1 ? "1 zobrazenie" : pv <= 4 ? `${pv} zobrazenia` : `${pv} zobrazení`;
+      const metaHtml = s.fromOrderFallback
+        ? `<span class="stats-sess__time">${esc(timeTxt)}</span><span class="stats-sess__sep" aria-hidden="true">·</span><span>Online objednávka</span>`
+        : (() => {
+            const devTxt = s.device === "mobile" ? "Mobil" : "Počítač";
+            const srcTxt = SOURCE_LABELS[s.source] || "Priamo";
+            const pv = Number(s.pageviews || 1);
+            const pvTxt = pv === 1 ? "1 zobrazenie" : pv <= 4 ? `${pv} zobrazenia` : `${pv} zobrazení`;
+            return `<span class="stats-sess__time">${esc(timeTxt)}</span>
+              <span class="stats-sess__sep" aria-hidden="true">·</span>
+              <span>${esc(devTxt)}</span>
+              <span class="stats-sess__sep" aria-hidden="true">·</span>
+              <span>${esc(srcTxt)}</span>
+              <span class="stats-sess__sep" aria-hidden="true">·</span>
+              <span>${esc(pvTxt)}</span>`;
+          })();
 
       const tabsHtml = (Array.isArray(s.tabs) ? s.tabs : [])
         .map((t) => `<span class="sess-chip">${esc(TAB_LABELS[t] || t)}</span>`)
         .join("");
 
       const cartSummary = summarizeCartItems(s.cartItems);
+      const cartLbl = s.fromOrderFallback ? "Objednané:" : "Do košíka:";
       const cartHtml = cartSummary.length
-        ? `<div class="stats-sess__row"><span class="stats-sess__lbl">Do košíka:</span>${cartSummary
+        ? `<div class="stats-sess__row"><span class="stats-sess__lbl">${cartLbl}</span>${cartSummary
             .map((item) => `<span class="sess-chip sess-chip--cart">${esc(item)}</span>`)
             .join("")}</div>`
         : "";
@@ -473,15 +593,7 @@ function renderSessions() {
       return `
         <article class="stats-sess">
           <div class="stats-sess__top">
-            <div class="stats-sess__meta">
-              <span class="stats-sess__time">${esc(timeTxt)}</span>
-              <span class="stats-sess__sep" aria-hidden="true">·</span>
-              <span>${esc(devTxt)}</span>
-              <span class="stats-sess__sep" aria-hidden="true">·</span>
-              <span>${esc(srcTxt)}</span>
-              <span class="stats-sess__sep" aria-hidden="true">·</span>
-              <span>${esc(pvTxt)}</span>
-            </div>
+            <div class="stats-sess__meta">${metaHtml}</div>
             <span class="sess-badge ${st.cls}">${esc(st.label)}</span>
           </div>
           <div class="stats-sess__rows">
@@ -499,6 +611,11 @@ function renderSessions() {
 
 async function loadPeriodData() {
   if (!db || !isAdmin) return;
+  if (document.hidden) {
+    pauseForBackground();
+    return;
+  }
+  const seq = ++periodLoadSeq;
   showStatsError("");
   const bounds = getPeriodBounds(activePeriod);
 
@@ -509,6 +626,10 @@ async function loadPeriodData() {
   if (unsubTodaySessions) {
     unsubTodaySessions();
     unsubTodaySessions = null;
+  }
+  if (unsubTodayOrders) {
+    unsubTodayOrders();
+    unsubTodayOrders = null;
   }
 
   try {
@@ -522,9 +643,26 @@ async function loadPeriodData() {
       where("date", ">=", bounds.start),
       where("date", "<=", bounds.end)
     );
-    const [dailySnap, sessSnap] = await Promise.all([getDocs(qDaily), getDocs(qSess)]);
+    const startMs = bratislavaStartOfDayMs(bounds.start);
+    const endMs = bratislavaStartOfDayMs(addDaysYMD(bounds.end, 1));
+    const qOrders = query(
+      collection(db, "orders"),
+      where("createdAt", ">=", Timestamp.fromMillis(startMs)),
+      where("createdAt", "<", Timestamp.fromMillis(endMs))
+    );
+    const ordersPromise = getDocs(qOrders).catch((err) => {
+      console.warn("Načítanie objednávok pre štatistiky zlyhalo:", err);
+      return null;
+    });
+    const [dailySnap, sessSnap, ordersSnap] = await Promise.all([getDocs(qDaily), getDocs(qSess), ordersPromise]);
+    if (seq !== periodLoadSeq || !isAdmin || document.hidden || isPausedByVisibility) {
+      return;
+    }
     cachedDailyDocs = dailySnap.docs.map((docSnap) => ({ date: docSnap.id, ...docSnap.data() }));
     cachedSessions = sessSnap.docs.map((docSnap) => ({ id: docSnap.id, ...docSnap.data() }));
+    cachedOrders = ordersSnap
+      ? ordersSnap.docs.map(mapOrderDoc).filter((o) => o.date >= bounds.start && o.date <= bounds.end)
+      : [];
     renderDashboard();
     setConnState(true, "Pripojené · živé štatistiky");
 
@@ -542,6 +680,9 @@ async function loadPeriodData() {
         },
         (err) => {
           console.warn("Živá aktualizácia dnešných štatistík zlyhala:", err);
+          if (!document.hidden && !isPausedByVisibility) {
+            setConnState(false, "Spojenie prerušené · kliknite Obnoviť");
+          }
         }
       );
 
@@ -557,10 +698,31 @@ async function loadPeriodData() {
         },
         (err) => {
           console.warn("Živá aktualizácia návštev zlyhala:", err);
+          if (!document.hidden && !isPausedByVisibility) {
+            setConnState(false, "Spojenie prerušené · kliknite Obnoviť");
+          }
+        }
+      );
+
+      const todayStartMs = bratislavaStartOfDayMs(todayYMD);
+      unsubTodayOrders = onSnapshot(
+        query(collection(db, "orders"), where("createdAt", ">=", Timestamp.fromMillis(todayStartMs))),
+        (todayOrdersSnap) => {
+          const filtered = cachedOrders.filter((o) => o.date !== todayYMD);
+          todayOrdersSnap.docs.forEach((docSnap) => {
+            const mapped = mapOrderDoc(docSnap);
+            if (mapped.date === todayYMD) filtered.push(mapped);
+          });
+          cachedOrders = filtered;
+          renderDashboard();
+        },
+        (err) => {
+          console.warn("Živá aktualizácia dnešných objednávok zlyhala:", err);
         }
       );
     }
   } catch (err) {
+    if (seq !== periodLoadSeq || !isAdmin) return;
     console.error("Načítanie štatistík zlyhalo:", err);
     showStatsError("Nepodarilo sa načítať štatistiky. Skontrolujte Firestore pravidlá.");
     setConnState(false, "Chyba načítania");
@@ -569,6 +731,10 @@ async function loadPeriodData() {
 
 function subscribeLiveStats() {
   if (!db || !isAdmin) return;
+  if (document.hidden) {
+    pauseForBackground();
+    return;
+  }
   if (unsubLive) {
     unsubLive();
     unsubLive = null;
@@ -591,7 +757,8 @@ function subscribeLiveStats() {
   liveTickTimer = setInterval(renderLive, 10000);
 }
 
-function cleanupListeners() {
+function pauseLiveListeners() {
+  periodLoadSeq += 1;
   if (unsubLive) {
     unsubLive();
     unsubLive = null;
@@ -604,13 +771,37 @@ function cleanupListeners() {
     unsubTodaySessions();
     unsubTodaySessions = null;
   }
+  if (unsubTodayOrders) {
+    unsubTodayOrders();
+    unsubTodayOrders = null;
+  }
   if (liveTickTimer) {
     clearInterval(liveTickTimer);
     liveTickTimer = null;
   }
+}
+
+function pauseForBackground() {
+  isPausedByVisibility = true;
+  pauseLiveListeners();
+  setConnState("paused", "Pozastavené (karta na pozadí)");
+}
+
+function resumeFromBackground() {
+  if (!db || !isAdmin || document.hidden) return;
+  isPausedByVisibility = false;
+  setConnState("paused", "Obnovujem živé dáta…");
+  subscribeLiveStats();
+  loadPeriodData();
+}
+
+function cleanupListeners() {
+  isPausedByVisibility = false;
+  pauseLiveListeners();
   cachedLiveDocs = [];
   cachedDailyDocs = [];
   cachedSessions = [];
+  cachedOrders = [];
 }
 
 /* ---------- Udalosti ---------- */
@@ -682,7 +873,12 @@ $("#sessionsMoreBtn")?.addEventListener("click", () => {
   renderSessions();
 });
 
-$("#refreshStatsBtn").addEventListener("click", loadPeriodData);
+$("#refreshStatsBtn").addEventListener("click", () => {
+  if (!isAdmin || document.hidden) return;
+  isPausedByVisibility = false;
+  if (!unsubLive) subscribeLiveStats();
+  loadPeriodData();
+});
 
 $("#logoutBtn").addEventListener("click", async () => {
   isAdmin = false;
@@ -728,7 +924,40 @@ if (configured && auth) {
     isAdmin = true;
     errEl.hidden = true;
     showViewMode("stats");
-    subscribeLiveStats();
-    loadPeriodData();
+    if (document.hidden) {
+      pauseForBackground();
+    } else {
+      isPausedByVisibility = false;
+      subscribeLiveStats();
+      loadPeriodData();
+    }
   });
 }
+
+document.addEventListener("visibilitychange", () => {
+  if (!isAdmin) return;
+  if (document.hidden) {
+    pauseForBackground();
+  } else if (isPausedByVisibility) {
+    resumeFromBackground();
+  }
+});
+
+window.addEventListener("pagehide", () => {
+  if (!isAdmin) return;
+  pauseForBackground();
+});
+
+window.addEventListener("pageshow", (e) => {
+  if (!isAdmin || document.hidden) return;
+  if (e.persisted || isPausedByVisibility) {
+    resumeFromBackground();
+  }
+});
+
+window.addEventListener("online", () => {
+  if (!isAdmin || document.hidden) return;
+  if (isPausedByVisibility || !unsubLive) {
+    resumeFromBackground();
+  }
+});
