@@ -175,6 +175,8 @@ let isStaffOrAdmin = false;
 let pageviewSent = false;
 let heartbeatTimer = null;
 let syncTimer = null;
+let syncInFlight = false;
+let syncQueued = false;
 let lastHeartbeatSentAt = 0;
 
 function stopHeartbeat() {
@@ -184,13 +186,18 @@ function stopHeartbeat() {
   }
 }
 
-function flushSessionSync() {
+async function flushSessionSync() {
   if (syncTimer) {
     clearTimeout(syncTimer);
     syncTimer = null;
   }
   if (!configured || !db || !currentUid || isStaffOrAdmin) return;
+  if (syncInFlight) {
+    syncQueued = true;
+    return;
+  }
 
+  syncInFlight = true;
   const docId = `${sessionState.date}_${sid}`;
   const ref = doc(db, "stats_sessions", docId);
   const dynamicFields = {
@@ -201,43 +208,54 @@ function flushSessionSync() {
     ordered: Boolean(sessionState.ordered),
     lastSeenAt: serverTimestamp()
   };
-
-  if (sessionState.createdOnServer) {
-    updateDoc(ref, dynamicFields).catch((err) => {
-      if (err?.code === "not-found") {
-        sessionState.createdOnServer = false;
-        saveSessionState(sessionState);
-        setDoc(ref, {
-          uid: currentUid,
-          date: sessionState.date,
-          source: sessionState.source,
-          device: sessionState.device,
-          ...dynamicFields,
-          startedAt: serverTimestamp()
-        })
-          .then(() => {
-            sessionState.createdOnServer = true;
-            saveSessionState(sessionState);
-          })
-          .catch(() => {});
-      }
-    });
-    return;
-  }
-
-  setDoc(ref, {
+  const createPayload = {
     uid: currentUid,
     date: sessionState.date,
     source: sessionState.source,
     device: sessionState.device,
     ...dynamicFields,
     startedAt: serverTimestamp()
-  })
-    .then(() => {
-      sessionState.createdOnServer = true;
-      saveSessionState(sessionState);
-    })
-    .catch(() => {});
+  };
+
+  try {
+    if (sessionState.createdOnServer) {
+      try {
+        await updateDoc(ref, dynamicFields);
+      } catch (err) {
+        if (err?.code === "not-found") {
+          sessionState.createdOnServer = false;
+          saveSessionState(sessionState);
+          await setDoc(ref, createPayload);
+          sessionState.createdOnServer = true;
+          saveSessionState(sessionState);
+        } else {
+          throw err;
+        }
+      }
+    } else {
+      try {
+        await setDoc(ref, createPayload);
+        sessionState.createdOnServer = true;
+        saveSessionState(sessionState);
+      } catch (err) {
+        if (err?.code === "permission-denied") {
+          await updateDoc(ref, dynamicFields);
+          sessionState.createdOnServer = true;
+          saveSessionState(sessionState);
+        } else {
+          throw err;
+        }
+      }
+    }
+  } catch (err) {
+    console.warn("[analytics] stats_sessions:", err?.code || err);
+  } finally {
+    syncInFlight = false;
+    if (syncQueued) {
+      syncQueued = false;
+      flushSessionSync();
+    }
+  }
 }
 
 function scheduleSessionSync(immediate = false) {
@@ -381,6 +399,12 @@ function handleAnalyticsEvent(detail) {
   }
 
   if (ev === "order_submit") {
+    if (Array.isArray(detail.items) && detail.items.length && sessionState.cartItems.length === 0) {
+      sessionState.cartItems = detail.items
+        .map((n) => String(n || "").trim().slice(0, 80))
+        .filter(Boolean)
+        .slice(0, 20);
+    }
     sessionState.ordered = true;
     saveSessionState(sessionState);
     scheduleSessionSync(true);

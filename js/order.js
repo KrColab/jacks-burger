@@ -1667,7 +1667,17 @@ async function submitOrder(e) {
       createdAt: serverTimestamp()
     });
     await batch.commit();
-    window.dispatchEvent(new CustomEvent("jacks:analytics", { detail: { event: "order_submit" } }));
+    const orderedNames = items
+      .flatMap((it) =>
+        Array.from({ length: Math.min(5, Math.max(1, Number(it.qty || 1))) }, () =>
+          String(it.name || "").trim().slice(0, 80)
+        )
+      )
+      .filter(Boolean)
+      .slice(0, 20);
+    window.dispatchEvent(
+      new CustomEvent("jacks:analytics", { detail: { event: "order_submit", items: orderedNames } })
+    );
     notifyNewOrderNtfy();
 
     // Okamžite pridaj lokálne (ak ešte nedorazilo z onSnapshot), aby používateľ hneď videl odpočet
