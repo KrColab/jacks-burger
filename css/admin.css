@@ -1087,6 +1087,21 @@
   gap: 8px;
   padding-top: 4px;
 }
+.horder__edit-btn {
+  background: rgba(249, 115, 22, .14);
+  border: 1px solid rgba(249, 115, 22, .48);
+  border-radius: var(--r-sm);
+  padding: 5px 10px;
+  color: #FDBA74;
+  font: 600 11.5px/14px var(--font);
+  cursor: pointer;
+  transition: .15s;
+}
+.horder__edit-btn:hover {
+  background: rgba(249, 115, 22, .25);
+  border-color: var(--flame);
+  color: #fff;
+}
 .horder__rev-btn {
   background: rgba(234, 179, 8, .12);
   border: 1px solid rgba(234, 179, 8, .4);

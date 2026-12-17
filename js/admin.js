@@ -1139,6 +1139,13 @@ function isOperatorRole() {
   return userRole === "admin" || userRole === "staff";
 }
 
+function canEditOrder(order) {
+  if (!order) return false;
+  if (order.status === "accepted") return isOperatorRole();
+  if (order.status === "completed") return userRole === "admin";
+  return false;
+}
+
 function buildPreEditRevision(orig) {
   const rev = {
     name: String(orig?.name || ""),
@@ -1255,7 +1262,7 @@ async function openRevisionsModal(orderId) {
 
 function openEditModal(orderId) {
   if (!db || !isOperatorRole()) return;
-  const order = allOrders.find((o) => o.id === orderId && o.status === "accepted");
+  const order = allOrders.find((o) => o.id === orderId && canEditOrder(o));
   if (!order) return;
 
   const items = (order.items || []).map((it) => {
@@ -1337,7 +1344,7 @@ function serializeSauceGroups(sauces) {
 
 async function saveEditedOrder(e) {
   e.preventDefault();
-  if (!db || !isOperatorRole() || !editState) return;
+  if (!db || !editState || !canEditOrder(editState.order)) return;
 
   const errEl = $("#editOrderError");
   errEl.hidden = true;
@@ -1927,6 +1934,9 @@ function renderOrders() {
       const hasRevisions = Boolean(o.editedAt || o.lastRevisionId);
       const editedBadgeHtml = hasRevisions ? `<span class="hbadge hbadge--edited">Upravené</span>` : "";
       const footBtns = [];
+      if (userRole === "admin" && st === "completed") {
+        footBtns.push(`<button type="button" class="horder__edit-btn" data-edit-id="${esc(o.id)}">Upraviť objednávku</button>`);
+      }
       if (userRole === "admin" && hasRevisions) {
         footBtns.push(`<button type="button" class="horder__rev-btn" data-revisions-id="${esc(o.id)}">Pôvodná objednávka</button>`);
       }
@@ -3120,6 +3130,11 @@ $("#adminEditModal").addEventListener("change", (e) => {
 $("#editOrderForm").addEventListener("submit", saveEditedOrder);
 
 $("#historyList").addEventListener("click", (e) => {
+  const editBtn = e.target.closest("[data-edit-id]");
+  if (editBtn) {
+    openEditModal(editBtn.dataset.editId);
+    return;
+  }
   const revBtn = e.target.closest("[data-revisions-id]");
   if (revBtn) {
     openRevisionsModal(revBtn.dataset.revisionsId);
