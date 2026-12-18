@@ -36,6 +36,11 @@ const norm = (s) =>
 const { configured, auth, db } = getFirebaseServices();
 const defaults = getDefaultPricesSnapshot();
 
+const MAX_LOGIN_FAILS = 5;
+const LOGIN_COOLDOWN_MS = 60000;
+let failedAttempts = 0;
+let lockUntil = 0;
+
 let activeCat = "all";
 let searchQuery = "";
 let unsubPrices = null;
@@ -465,17 +470,34 @@ $("#loginForm").addEventListener("submit", async (e) => {
   if (!configured || !auth) return;
   const errEl = $("#loginError");
   const btn = $("#loginSubmitBtn");
+  const now = Date.now();
+  if (now < lockUntil) {
+    const sec = Math.ceil((lockUntil - now) / 1000);
+    errEl.textContent = `Príliš veľa neúspešných pokusov. Skúste znova o ${sec} s.`;
+    errEl.hidden = false;
+    return;
+  }
+
   errEl.hidden = true;
   btn.disabled = true;
   btn.textContent = "Prihlasujem…";
   try {
     await signInWithEmailAndPassword(auth, $("#loginEmail").value.trim(), $("#loginPass").value);
+    failedAttempts = 0;
+    lockUntil = 0;
     if (window.location.hash !== "#cennik") {
       window.history.pushState({ view: "prices" }, "", `${window.location.pathname}${window.location.search}#cennik`);
     }
   } catch (err) {
     console.error("Prihlásenie zlyhalo:", err);
-    errEl.textContent = "Nesprávny e-mail alebo heslo.";
+    failedAttempts += 1;
+    if (failedAttempts >= MAX_LOGIN_FAILS) {
+      lockUntil = Date.now() + LOGIN_COOLDOWN_MS;
+      failedAttempts = 0;
+      errEl.textContent = "Príliš veľa neúspešných pokusov. Prihlásenie je na 60 sekúnd pozastavené.";
+    } else {
+      errEl.textContent = "Nesprávny e-mail alebo heslo.";
+    }
     errEl.hidden = false;
   } finally {
     btn.disabled = false;

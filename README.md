@@ -100,7 +100,7 @@ flowchart TB
 ## Security & Privacy Architecture
 
 - **Firebase App Check (`ReCaptchaEnterpriseProvider`):** Protects Firestore and Auth endpoints against automated abuse with auto-refreshed App Check tokens (`js/firebase-config.js`). *(Note: `FIREBASE_CONFIG` and `RECAPTCHA_V3_SITE_KEY` are intentionally public client identifiers; all authorization and data integrity enforcement happens server-side.)*
-- **Privilege Separation & Rate Control:** Customer browsers receive low-privilege **Anonymous Auth** sessions, restricted to reading/writing their own orders (`customerUid == request.auth.uid`) and creating at most one active pending order locked by `customerLocks/{uid}`. Admin and analytics login forms enforce a 60-second client-side lockout after 5 failed authentication attempts.
+- **Privilege Separation & Rate Control:** Customer browsers receive low-privilege **Anonymous Auth** sessions, restricted to reading/writing their own orders (`customerUid == request.auth.uid`) and creating at most one active pending order locked by `customerLocks/{uid}`. All operator login forms (admin, pricing, and analytics) enforce a 60-second client-side lockout after 5 failed authentication attempts.
 - **Firestore Security Rules Kept Private (`.gitignore`):** `firestore.rules` is intentionally excluded from the public repository so server validation schemas and operator identity checks are not exposed publicly. In production, the rules enforce:
   - Server-side price, addon, deposit, delivery fee, and order total verification against `settings/catalog`.
   - State-machine guards on order transitions (`pending` → `accepted`/`rejected`/`expired`; `accepted` → `completed`/`cancelled`) and mandatory `/revisions` snapshots on edits.

@@ -130,7 +130,9 @@ a:hover { text-decoration: underline; }
 .hero__art::before { content: ""; position: absolute; inset: 4% 2%; border-radius: 50%; background: radial-gradient(closest-side, rgba(249,115,22,.55), rgba(234,88,12,.2) 58%, transparent 72%); filter: blur(8px); }
 .burger { position: relative; width: min(100%, 440px); height: auto; filter: drop-shadow(0 18px 28px rgba(0,0,0,.5)); animation: float 6s ease-in-out infinite; }
 @keyframes float { 50% { transform: translateY(-10px) rotate(-1deg); } }
-.eyebrow { color: var(--gold); text-transform: uppercase; letter-spacing: .14em; font: 700 12px/16px var(--font); margin: 0 0 16px; }
+.eyebrow { color: var(--gold); text-transform: uppercase; letter-spacing: .14em; font: 700 12px/16px var(--font); margin: 0 0 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; }
+.eyebrow span { white-space: nowrap; }
+.eyebrow__sep { padding-inline: .45em; }
 .hero h1 { font-family: var(--head); font-weight: 700; text-transform: uppercase; color: var(--text); line-height: 1.14; letter-spacing: .02em; font-size: clamp(2.25rem, 6.2vw, 3.5rem); margin: 0 0 20px; text-align: left; }
 .hero h1 span { display: block; padding: .06em 0 .02em; }
 .hero h1 .grad { width: max-content; max-width: 100%; background: linear-gradient(90deg, var(--flame), var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -397,6 +399,10 @@ a:hover { text-decoration: underline; }
 @media (max-width: 767px) {
   .hero h1 { font-size: 2.25rem; line-height: 1.16; }
   .section .title { font-size: 1.75rem; }
+}
+@media (max-width: 540px) {
+  .eyebrow { flex-direction: column; align-items: flex-start; gap: 3px; }
+  .eyebrow__sep { display: none; }
 }
 @media (max-width: 480px) {
   .perk { gap: 10px; }
