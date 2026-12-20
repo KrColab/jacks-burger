@@ -3346,7 +3346,7 @@ function renderLiveVisitors() {
     if (now - ts <= LIVE_VISITOR_TTL_MS) count += 1;
   }
 
-  txt.textContent = `Na webe: ${count} ${fmtPeopleWord(count)}`;
+  txt.textContent = `Na webe: ${count}`;
   badge.classList.toggle("has-visitors", count > 0);
 }
 
