@@ -125,6 +125,15 @@
   background: rgba(249, 115, 22, .18);
 }
 
+.item__add--soldout,
+.item__add--soldout:hover {
+  border-color: rgba(239, 68, 68, .48);
+  color: #FCA5A5;
+  background: rgba(127, 29, 29, .28);
+  cursor: not-allowed;
+  transform: none;
+}
+
 .items--compact .item__actions {
   padding-top: 2px;
 }

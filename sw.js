@@ -2,19 +2,19 @@
    Service Worker pre Jack's Burger Admin PWA (iPhone Safari + notifikácie)
    ===================================================================== */
 
-const CACHE_NAME = "jacks-admin-v72";
+const CACHE_NAME = "jacks-admin-v73";
 const PRECACHE = [
   "./admin.html",
   "./admin-prices.html",
-  "./css/style.css?v=27",
-  "./css/admin.css?v=61",
+  "./css/style.css?v=28",
+  "./css/admin.css?v=62",
   "./js/data.js?v=58",
   "./js/firebase-config.js?v=48",
-  "./js/prices-sync.js?v=40",
+  "./js/prices-sync.js?v=41",
   "./js/schedule-sync.js?v=56",
   "./js/printer.js?v=53",
-  "./js/admin.js?v=63",
-  "./js/admin-prices.js?v=61",
+  "./js/admin.js?v=64",
+  "./js/admin-prices.js?v=62",
   "./assets/fonts/inter-latin-ext.woff2",
   "./assets/fonts/inter-latin.woff2",
   "./assets/fonts/oswald-latin-ext.woff2",

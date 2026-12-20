@@ -25,7 +25,7 @@ function stableStringify(val) {
   return `{${keys.map((k) => `${JSON.stringify(k)}:${stableStringify(val[k])}`).join(",")}}`;
 }
 
-export function buildPriceCatalog() {
+export function buildPriceCatalog({ excludeSoldOut = false } = {}) {
   const menuObj = typeof MENU !== "undefined" ? MENU : null;
   const delivArr = typeof DELIVERY !== "undefined" ? DELIVERY : null;
   const items = {};
@@ -39,6 +39,7 @@ export function buildPriceCatalog() {
   if (menuObj) {
     const menuExtra = round2(menuObj.burger?.menuExtra || 0);
     (menuObj.burger?.items || []).forEach((it) => {
+      if (excludeSoldOut && it.soldOut) return;
       const base = round2(it.price);
       const menuName = `${it.name} (Menu)`;
       items[it.name] = base;
@@ -50,17 +51,20 @@ export function buildPriceCatalog() {
     });
 
     (menuObj.pizza?.items || []).forEach((it) => {
+      if (excludeSoldOut && it.soldOut) return;
       items[it.name] = round2(it.price);
       meals[it.name] = true;
       customizable[it.name] = "pizza";
     });
 
     (menuObj.minutky?.items || []).forEach((it) => {
+      if (excludeSoldOut && it.soldOut) return;
       items[it.name] = round2(it.price);
       meals[it.name] = true;
     });
 
     (menuObj.napoje?.items || []).forEach((it) => {
+      if (excludeSoldOut && it.soldOut) return;
       const dep = round2(it.deposit || 0);
       items[it.name] = round2(Number(it.price || 0) + dep);
       if (dep > 0) deposits[it.name] = dep;
@@ -68,6 +72,7 @@ export function buildPriceCatalog() {
 
     (menuObj.prilohy?.groups || []).forEach((g) => {
       (g.items || []).forEach((it) => {
+        if (excludeSoldOut && it.soldOut) return;
         const p = round2(it.price);
         if (g.addon) {
           const targets = Array.isArray(it.for) && it.for.length ? it.for : ["burger", "pizza"];
@@ -110,7 +115,7 @@ export function catalogSignature(cat) {
 
 export async function syncPriceCatalog(db) {
   if (!db) return false;
-  const cat = buildPriceCatalog();
+  const cat = buildPriceCatalog({ excludeSoldOut: true });
   await setDoc(doc(db, "settings", "catalog"), {
     ...cat,
     updatedAt: serverTimestamp()
@@ -121,7 +126,7 @@ export async function syncPriceCatalog(db) {
 export async function ensurePriceCatalogSynced(db) {
   if (!db) return false;
   try {
-    const expected = buildPriceCatalog();
+    const expected = buildPriceCatalog({ excludeSoldOut: true });
     const snap = await getDoc(doc(db, "settings", "catalog"));
     if (snap.exists() && catalogSignature(snap.data()) === catalogSignature(expected)) {
       return false;
@@ -211,6 +216,7 @@ export function applyPriceOverrides(data) {
       (menuObj[catKey]?.items || []).forEach((it) => {
         const key = priceKeyFor(catKey, it);
         if (key in base.items) it.price = base.items[key];
+        it.soldOut = false;
         if (catKey === "napoje") {
           if (key in base.deposits) it.deposit = base.deposits[key];
           if (key in base.depositDescs) it.desc = base.depositDescs[key];
@@ -221,6 +227,7 @@ export function applyPriceOverrides(data) {
       (g.items || []).forEach((it) => {
         const key = priceKeyFor("prilohy", it, g.name);
         if (key in base.items) it.price = base.items[key];
+        it.soldOut = false;
       });
     });
   }
@@ -245,8 +252,9 @@ export function applyPriceOverrides(data) {
 
     const itemOverrides = data.items && typeof data.items === "object" ? data.items : null;
     const depOverrides = data.deposits && typeof data.deposits === "object" ? data.deposits : null;
+    const soldOutOverrides = data.soldOut && typeof data.soldOut === "object" ? data.soldOut : null;
 
-    if (menuObj && (itemOverrides || depOverrides)) {
+    if (menuObj && (itemOverrides || depOverrides || soldOutOverrides)) {
       CAT_KEYS.forEach((catKey) => {
         (menuObj[catKey]?.items || []).forEach((it) => {
           const key = priceKeyFor(catKey, it);
@@ -258,16 +266,18 @@ export function applyPriceOverrides(data) {
             it.deposit = dep;
             it.desc = updateDepositDesc(base.depositDescs[key] ?? it.desc, dep);
           }
+          it.soldOut = Boolean(soldOutOverrides && soldOutOverrides[key] === true);
         });
       });
 
-      if (itemOverrides) {
+      if (itemOverrides || soldOutOverrides) {
         (menuObj.prilohy?.groups || []).forEach((g) => {
           (g.items || []).forEach((it) => {
             const key = priceKeyFor("prilohy", it, g.name);
-            if (typeof itemOverrides[key] === "number" && Number.isFinite(itemOverrides[key]) && itemOverrides[key] >= 0) {
+            if (itemOverrides && typeof itemOverrides[key] === "number" && Number.isFinite(itemOverrides[key]) && itemOverrides[key] >= 0) {
               it.price = Number(itemOverrides[key].toFixed(2));
             }
+            it.soldOut = Boolean(soldOutOverrides && soldOutOverrides[key] === true);
           });
         });
       }

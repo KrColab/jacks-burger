@@ -228,10 +228,15 @@
   }
 
   function itemHTML(it, cat, idx, numbered, catKey = "", isAddon = false) {
+    const isSoldOut = Boolean(it.soldOut);
     const menuLine = cat.menuExtra
       ? `<div class="item__menu"><span>Ako menu</span><span><b>${eur(it.price + cat.menuExtra)}</b><span class="small">(+${eur(cat.menuExtra)})</span></span></div>` : "";
     let actions;
-    if (cat.menuExtra) {
+    if (isSoldOut) {
+      actions = `<div class="item__actions">
+          <button type="button" class="item__add item__add--soldout" disabled aria-disabled="true">Vypredané</button>
+        </div>`;
+    } else if (cat.menuExtra) {
       actions = `<div class="item__actions">
           <button type="button" class="item__add" data-add-name="${esc(it.name)}" data-add-price="${it.price}" data-add-variant="" data-add-cat="${esc(catKey)}">+ Burger</button>
           <button type="button" class="item__add item__add--menu" data-add-name="${esc(it.name)} (Menu)" data-add-price="${(it.price + cat.menuExtra).toFixed(2)}" data-add-variant="menu" data-add-cat="${esc(catKey)}">+ Ako menu</button>
@@ -254,13 +259,14 @@
         </div>`;
     }
     const tagList = it.tag ? [].concat(it.tag) : [];
-    const tags = tagList.length
-      ? " " + tagList.map((t) => `<span class="tag${tagClass(t)}">${esc(t)}</span>`).join(" ") : "";
+    const soldOutTag = isSoldOut ? `<span class="tag tag--soldout">Vypredané</span>` : "";
+    const tags = tagList.length || soldOutTag
+      ? " " + [soldOutTag, ...tagList.map((t) => `<span class="tag${tagClass(t)}">${esc(t)}</span>`)].filter(Boolean).join(" ") : "";
     const showAl = typeof SHOW_ALLERGENS === "undefined" || SHOW_ALLERGENS;
     const al = showAl && Array.isArray(it.al) && it.al.length
       ? `<div class="item__al" title="${esc(it.al.map((n) => n + " – " + (ALLERGEN_LIST[n] || "")).join("; "))}">Alergény: <b>${it.al.join(", ")}</b></div>` : "";
     return `
-      <article class="item">
+      <article class="item${isSoldOut ? " item--soldout" : ""}">
         <div class="item__top">
           <h3 class="item__name">${numbered ? `<span class="item__num">${idx + 1}.</span>` : ""}${esc(it.name)}${tags}</h3>
           <span class="item__price">${eur(it.price)}</span>

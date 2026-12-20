@@ -9,7 +9,7 @@ import {
   applyPriceOverrides,
   syncPriceCatalog,
   ensurePriceCatalogSynced
-} from "./prices-sync.js?v=40";
+} from "./prices-sync.js?v=41";
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -54,6 +54,7 @@ function createDraftFrom(remote) {
   const items = { ...defaults.items };
   const deposits = { ...defaults.deposits };
   const delivery = {};
+  const soldOut = {};
   defaults.delivery.forEach((z, idx) => {
     delivery[String(idx)] = Number(z.fee || 0);
   });
@@ -88,9 +89,16 @@ function createDraftFrom(remote) {
         }
       });
     }
+    if (remote.soldOut && typeof remote.soldOut === "object") {
+      Object.keys(items).forEach((k) => {
+        if (remote.soldOut[k] === true) {
+          soldOut[k] = true;
+        }
+      });
+    }
   }
 
-  return { burgerMenuExtra, items, deposits, delivery };
+  return { burgerMenuExtra, items, deposits, delivery, soldOut };
 }
 
 function showViewMode(mode) {
@@ -126,7 +134,7 @@ function priceChanged(a, b) {
   return Math.abs(Number(a || 0) - Number(b || 0)) > 0.001;
 }
 
-function renderRowItem({ key, name, meta, priceVal, defaultVal, depositVal = null, defaultDeposit = null }) {
+function renderRowItem({ key, name, meta, priceVal, defaultVal, depositVal = null, defaultDeposit = null, isSoldOut = false }) {
   const dirty =
     priceChanged(priceVal, defaultVal) ||
     (depositVal !== null && priceChanged(depositVal, defaultDeposit));
@@ -145,13 +153,22 @@ function renderRowItem({ key, name, meta, priceVal, defaultVal, depositVal = nul
   const resetPill = dirty
     ? `<span class="ptag ptag--changed">Zmenené (pôv. ${eur(defaultVal)})</span>`
     : "";
+  const soldOutPill = isSoldOut
+    ? `<span class="ptag ptag--soldout">Vypredané</span>`
+    : "";
 
-  return `<div class="prow${dirty ? " is-changed" : ""}" data-row-key="${esc(key)}">
+  return `<div class="prow${dirty ? " is-changed" : ""}${isSoldOut ? " is-soldout" : ""}" data-row-key="${esc(key)}">
     <div class="prow__info">
-      <div class="prow__name">${esc(name)} ${resetPill}</div>
+      <div class="prow__name">${esc(name)} ${soldOutPill} ${resetPill}</div>
       ${meta ? `<div class="prow__meta">${esc(meta)}</div>` : ""}
     </div>
     <div class="prow__inputs">
+      <div class="pfield pfield--avail">
+        <span>Dostupnosť</span>
+        <button type="button" class="psoldout-btn${isSoldOut ? " is-soldout" : ""}" data-ptoggle="soldout" data-pkey="${esc(key)}" aria-pressed="${isSoldOut ? "true" : "false"}">
+          ${isSoldOut ? "Vypredané" : "Dostupné"}
+        </button>
+      </div>
       ${depositField}
       <label class="pfield">
         <span>Cena</span>
@@ -164,17 +181,28 @@ function renderRowItem({ key, name, meta, priceVal, defaultVal, depositVal = nul
   </div>`;
 }
 
+function updateSoldOutFilterLabel() {
+  const pill = document.querySelector('#pricesCatFilters [data-pcat="soldout"]');
+  if (!pill) return;
+  const count = Object.keys(draft.soldOut || {}).filter((k) => draft.soldOut[k] === true).length;
+  pill.textContent = count > 0 ? `Vypredané (${count})` : "Vypredané";
+}
+
 function renderPrices() {
   const container = $("#pricesContainer");
   if (!container || typeof MENU === "undefined") return;
+  updateSoldOutFilterLabel();
   const q = norm(searchQuery.trim());
   const matches = (txt) => !q || norm(txt).includes(q);
-  const showCat = (k) => activeCat === "all" || activeCat === k;
+  const onlySoldOut = activeCat === "soldout";
+  const showCat = (k) => activeCat === "all" || activeCat === k || (onlySoldOut && k !== "delivery");
+  const isItemSoldOut = (k) => Boolean(draft.soldOut?.[k]);
+  const passesSoldOutFilter = (k) => !onlySoldOut || isItemSoldOut(k);
   const sections = [];
 
   if (showCat("burger")) {
     const rows = [];
-    if (matches("Príplatok za Burger menu hranolky cibuľové krúžky omáčka")) {
+    if (!onlySoldOut && matches("Príplatok za Burger menu hranolky cibuľové krúžky omáčka")) {
       const extraDirty = priceChanged(draft.burgerMenuExtra, defaults.burgerMenuExtra);
       rows.push(`<div class="prow prow--accent${extraDirty ? " is-changed" : ""}">
         <div class="prow__info">
@@ -195,13 +223,15 @@ function renderPrices() {
     (MENU.burger?.items || []).forEach((it) => {
       if (!matches(`${it.name} ${it.desc || ""}`)) return;
       const key = priceKeyFor("burger", it);
+      if (!passesSoldOutFilter(key)) return;
       rows.push(
         renderRowItem({
           key,
           name: it.name,
           meta: it.desc || "",
           priceVal: draft.items[key],
-          defaultVal: defaults.items[key]
+          defaultVal: defaults.items[key],
+          isSoldOut: isItemSoldOut(key)
         })
       );
     });
@@ -212,7 +242,7 @@ function renderPrices() {
 
   if (showCat("pizza")) {
     const rows = (MENU.pizza?.items || [])
-      .filter((it) => matches(`${it.name} ${it.desc || ""}`))
+      .filter((it) => matches(`${it.name} ${it.desc || ""}`) && passesSoldOutFilter(priceKeyFor("pizza", it)))
       .map((it) => {
         const key = priceKeyFor("pizza", it);
         return renderRowItem({
@@ -220,7 +250,8 @@ function renderPrices() {
           name: it.name,
           meta: it.desc || "",
           priceVal: draft.items[key],
-          defaultVal: defaults.items[key]
+          defaultVal: defaults.items[key],
+          isSoldOut: isItemSoldOut(key)
         });
       });
     if (rows.length) {
@@ -230,7 +261,7 @@ function renderPrices() {
 
   if (showCat("minutky")) {
     const rows = (MENU.minutky?.items || [])
-      .filter((it) => matches(`${it.name} ${it.desc || ""}`))
+      .filter((it) => matches(`${it.name} ${it.desc || ""}`) && passesSoldOutFilter(priceKeyFor("minutky", it)))
       .map((it) => {
         const key = priceKeyFor("minutky", it);
         return renderRowItem({
@@ -238,7 +269,8 @@ function renderPrices() {
           name: it.name,
           meta: it.desc || "",
           priceVal: draft.items[key],
-          defaultVal: defaults.items[key]
+          defaultVal: defaults.items[key],
+          isSoldOut: isItemSoldOut(key)
         });
       });
     if (rows.length) {
@@ -248,7 +280,7 @@ function renderPrices() {
 
   if (showCat("napoje")) {
     const rows = (MENU.napoje?.items || [])
-      .filter((it) => matches(`${it.name} ${it.desc || ""}`))
+      .filter((it) => matches(`${it.name} ${it.desc || ""}`) && passesSoldOutFilter(priceKeyFor("napoje", it)))
       .map((it) => {
         const key = priceKeyFor("napoje", it);
         return renderRowItem({
@@ -258,7 +290,8 @@ function renderPrices() {
           priceVal: draft.items[key],
           defaultVal: defaults.items[key],
           depositVal: draft.deposits[key],
-          defaultDeposit: defaults.deposits[key]
+          defaultDeposit: defaults.deposits[key],
+          isSoldOut: isItemSoldOut(key)
         });
       });
     if (rows.length) {
@@ -270,7 +303,11 @@ function renderPrices() {
     const groupBlocks = (MENU.prilohy?.groups || [])
       .map((g) => {
         const rows = (g.items || [])
-          .filter((it) => matches(`${g.name} ${it.name} ${it.desc || ""} ${(it.for || []).join(" ")}`))
+          .filter(
+            (it) =>
+              matches(`${g.name} ${it.name} ${it.desc || ""} ${(it.for || []).join(" ")}`) &&
+              passesSoldOutFilter(priceKeyFor("prilohy", it, g.name))
+          )
           .map((it) => {
             const key = priceKeyFor("prilohy", it, g.name);
             const targetBadge = Array.isArray(it.for) && it.for.length
@@ -281,7 +318,8 @@ function renderPrices() {
               name: it.name,
               meta: `${it.desc || ""}${targetBadge}`.replace(/^ · /, ""),
               priceVal: draft.items[key],
-              defaultVal: defaults.items[key]
+              defaultVal: defaults.items[key],
+              isSoldOut: isItemSoldOut(key)
             });
           });
         if (!rows.length) return "";
@@ -328,7 +366,9 @@ function renderPrices() {
 
   container.innerHTML = sections.length
     ? sections.join("")
-    : `<div class="empty-box"><strong>Žiadne položky nezodpovedajú hľadaniu</strong>Skúste upraviť filter alebo hľadaný výraz.</div>`;
+    : onlySoldOut && !q
+      ? `<div class="empty-box"><strong>Žiadne vypredané položky</strong>Všetky jedlá, nápoje aj prílohy sú aktuálne dostupné na objednanie.</div>`
+      : `<div class="empty-box"><strong>Žiadne položky nezodpovedajú hľadaniu</strong>Skúste upraviť filter alebo hľadaný výraz.</div>`;
 }
 
 function updateRowDirtyVisual(inputEl) {
@@ -385,11 +425,17 @@ async function savePrices() {
       }
     });
 
+    const soldOut = {};
+    Object.keys(draft.soldOut || {}).forEach((k) => {
+      if (draft.soldOut[k] === true) soldOut[k] = true;
+    });
+
     const payload = {
       burgerMenuExtra: Number(Number(draft.burgerMenuExtra).toFixed(2)),
       items,
       deposits,
       delivery,
+      soldOut,
       updatedAt: serverTimestamp()
     };
 
@@ -398,7 +444,7 @@ async function savePrices() {
     await syncPriceCatalog(db);
     hasUnsaved = false;
     $("#pricesStatus").textContent = "Uložené · zmeny platia na webe";
-    showBanner("Zmeny cien boli uložené a okamžite platia na stránke.", "ok");
+    showBanner("Zmeny cien a dostupnosti boli uložené a okamžite platia na stránke.", "ok");
     renderPrices();
   } catch (err) {
     console.error("Chyba ukladania cien:", err);
@@ -453,9 +499,18 @@ function subscribeRemotePrices() {
         (data?.deposits ? Object.keys(data.deposits).length : 0) +
         (data?.delivery ? Object.keys(data.delivery).length : 0) +
         (data && typeof data.burgerMenuExtra === "number" && priceChanged(data.burgerMenuExtra, defaults.burgerMenuExtra) ? 1 : 0);
-      $("#pricesStatus").textContent = countOverrides > 0
-        ? `Aktívne úpravy cien (${countOverrides})`
-        : "Predvolené ceny ponuky";
+      const soldOutCount = data?.soldOut && typeof data.soldOut === "object"
+        ? Object.keys(data.soldOut).filter((k) => data.soldOut[k] === true).length
+        : 0;
+      if (countOverrides > 0 && soldOutCount > 0) {
+        $("#pricesStatus").textContent = `Aktívne úpravy (${countOverrides} cien · ${soldOutCount} vypredané)`;
+      } else if (soldOutCount > 0) {
+        $("#pricesStatus").textContent = `Vypredané položky (${soldOutCount})`;
+      } else if (countOverrides > 0) {
+        $("#pricesStatus").textContent = `Aktívne úpravy cien (${countOverrides})`;
+      } else {
+        $("#pricesStatus").textContent = "Predvolené ceny ponuky";
+      }
       renderPrices();
     },
     (err) => {
@@ -517,6 +572,23 @@ $("#pricesCatFilters").addEventListener("click", (e) => {
 
 $("#pricesSearch").addEventListener("input", (e) => {
   searchQuery = e.target.value;
+  renderPrices();
+});
+
+$("#pricesContainer").addEventListener("click", (e) => {
+  const toggleBtn = e.target.closest('[data-ptoggle="soldout"]');
+  if (!toggleBtn) return;
+  const key = toggleBtn.dataset.pkey;
+  if (!key) return;
+  if (!draft.soldOut) draft.soldOut = {};
+  if (draft.soldOut[key] === true) {
+    delete draft.soldOut[key];
+  } else {
+    draft.soldOut[key] = true;
+  }
+  hasUnsaved = true;
+  $("#pricesStatus").textContent = "Neuložené zmeny";
+  updateSaveState();
   renderPrices();
 });
 

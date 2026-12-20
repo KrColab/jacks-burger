@@ -3,7 +3,7 @@
    ===================================================================== */
 
 import { getFirebaseServices, resolveServerRole } from "./firebase-config.js?v=48";
-import { subscribePriceOverrides, buildPriceCatalog, ensurePriceCatalogSynced } from "./prices-sync.js?v=40";
+import { subscribePriceOverrides, buildPriceCatalog, ensurePriceCatalogSynced } from "./prices-sync.js?v=41";
 import {
   getDefaultScheduleSnapshot,
   normalizeScheduleData,

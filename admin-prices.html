@@ -14,8 +14,8 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=27">
-  <link rel="stylesheet" href="css/admin.css?v=61">
+  <link rel="stylesheet" href="css/style.css?v=28">
+  <link rel="stylesheet" href="css/admin.css?v=62">
 </head>
 
 <body class="admin-body">
@@ -96,6 +96,7 @@
       <div class="prices-bar">
         <div class="filter-pills" id="pricesCatFilters" role="group" aria-label="Kategórie cenníka">
           <button type="button" class="filter-pill" data-pcat="all" aria-pressed="true">Všetko</button>
+          <button type="button" class="filter-pill" data-pcat="soldout" aria-pressed="false">Vypredané</button>
           <button type="button" class="filter-pill" data-pcat="burger" aria-pressed="false">Burgre</button>
           <button type="button" class="filter-pill" data-pcat="pizza" aria-pressed="false">Pizza</button>
           <button type="button" class="filter-pill" data-pcat="minutky" aria-pressed="false">Minútky</button>
@@ -115,7 +116,7 @@
   <dialog class="cmodal" id="resetConfirmModal" closedby="any" aria-labelledby="resetConfirmTitle">
     <div class="cmodal__panel">
       <h3 class="cmodal__title" id="resetConfirmTitle">Obnoviť pôvodné ceny</h3>
-      <p class="cmodal__desc">Všetky zmenené ceny, zálohy a poplatky za donášku sa vrátia na pôvodné hodnoty z ponuky.
+      <p class="cmodal__desc">Všetky zmenené ceny, zálohy, poplatky za donášku a vypredané položky sa vrátia na pôvodné hodnoty z ponuky.
         Táto zmena sa hneď prejaví na hlavnej stránke.</p>
       <div class="cmodal__actions">
         <button type="button" class="btn btn--ghost" data-reset-close autofocus>Zrušiť</button>
@@ -125,7 +126,7 @@
   </dialog>
 
   <script defer src="js/data.js?v=58"></script>
-  <script type="module" src="js/admin-prices.js?v=61"></script>
+  <script type="module" src="js/admin-prices.js?v=62"></script>
 </body>
 
 </html>

@@ -3,7 +3,7 @@
    ===================================================================== */
 
 import { getFirebaseServices, ORDER_TIMEOUT_MS } from "./firebase-config.js?v=48";
-import { subscribePriceOverrides } from "./prices-sync.js?v=40";
+import { subscribePriceOverrides } from "./prices-sync.js?v=41";
 import { subscribeScheduleOverrides } from "./schedule-sync.js?v=56";
 import {
   onAuthStateChanged,
@@ -261,11 +261,18 @@ function getCustomizableTargets(allowedCats) {
 }
 
 function getMenuSauces() {
-  if (typeof MENU !== "undefined" && Array.isArray(MENU.burger?.menuSauces) && MENU.burger.menuSauces.length) {
-    return MENU.burger.menuSauces;
-  }
   const grp = MENU?.prilohy?.groups?.find((g) => /omáčky/i.test(g.name || ""));
-  return grp ? grp.items.map((x) => x.name) : ["Kečup", "Tatárska omáčka"];
+  const soldOutSauces = new Set(
+    (grp?.items || []).filter((x) => x.soldOut).map((x) => x.name)
+  );
+  const base =
+    typeof MENU !== "undefined" && Array.isArray(MENU.burger?.menuSauces) && MENU.burger.menuSauces.length
+      ? MENU.burger.menuSauces
+      : grp
+        ? grp.items.map((x) => x.name)
+        : ["Kečup", "Tatárska omáčka"];
+  const avail = base.filter((s) => !soldOutSauces.has(s));
+  return avail.length ? avail : base;
 }
 
 function getAddonGroups(cat = "") {
@@ -274,11 +281,30 @@ function getAddonGroups(cat = "") {
     .filter((g) => g.addon)
     .map((g) => ({
       ...g,
-      items: cat
-        ? (g.items || []).filter((a) => !a.for || a.for.includes(cat))
-        : (g.items || []),
+      items: (g.items || []).filter((a) => !a.soldOut && (!cat || !a.for || a.for.includes(cat))),
     }))
     .filter((g) => g.items.length > 0);
+}
+
+function isItemSoldOut(name, cat = "") {
+  if (typeof MENU === "undefined") return false;
+  const rawName = String(name || "").trim();
+  const clean = rawName.replace(/\s*\(Menu\)$/, "").trim();
+  const resolvedCat = cat || detectCat(rawName);
+  if (resolvedCat === "burger") {
+    return Boolean(MENU.burger?.items?.find((x) => x.name === clean)?.soldOut);
+  }
+  if (resolvedCat === "pizza" || resolvedCat === "minutky" || resolvedCat === "napoje") {
+    return Boolean(MENU[resolvedCat]?.items?.find((x) => x.name === rawName)?.soldOut);
+  }
+  if (resolvedCat === "prilohy") {
+    for (const g of MENU.prilohy?.groups || []) {
+      if (g.addon) continue;
+      const m = (g.items || []).find((x) => x.name === rawName);
+      if (m) return Boolean(m.soldOut);
+    }
+  }
+  return false;
 }
 
 function cartCount() {
@@ -325,7 +351,7 @@ function refreshCartPricesFromMenu() {
     let nextBase = it.basePrice;
     if (cat === "burger") {
       const m = MENU.burger?.items?.find((x) => x.name === clean);
-      if (m) {
+      if (m && !m.soldOut) {
         found = true;
         const asMenu = it.variant === "menu" || /\(Menu\)$/.test(rawName);
         const expectedName = asMenu ? `${clean} (Menu)` : clean;
@@ -344,7 +370,7 @@ function refreshCartPricesFromMenu() {
       }
     } else if (cat === "pizza" || cat === "minutky" || cat === "napoje") {
       const m = MENU[cat]?.items?.find((x) => x.name === rawName);
-      if (m) {
+      if (m && !m.soldOut) {
         found = true;
         if (it.name !== rawName) {
           it.name = rawName;
@@ -360,7 +386,7 @@ function refreshCartPricesFromMenu() {
       for (const g of MENU.prilohy?.groups || []) {
         if (g.addon) continue;
         const m = (g.items || []).find((x) => x.name === rawName);
-        if (m) {
+        if (m && !m.soldOut) {
           found = true;
           if (it.name !== rawName) {
             it.name = rawName;
@@ -555,6 +581,10 @@ function populateCitySelect() {
 
 function addToCart(name, price, variant, cat, deposit = 0) {
   const resolvedCat = cat || detectCat(name);
+  if (isItemSoldOut(name, resolvedCat)) {
+    showToast("Táto položka je momentálne vypredaná.");
+    return;
+  }
   if (isMeal({ cat: resolvedCat }) && cartMealCount() >= MAX_MEALS) {
     showToast(
       `Maximálny limit je ${MAX_MEALS} jedál na jednu online objednávku. Pri väčšej objednávke zavolajte na 0951 473 213.`,
@@ -628,6 +658,11 @@ function setItemSauce(cartIdx, slotIdx, sauce) {
 function addAddonToItem(cartIdx, unitIdx, addonName, addonPrice) {
   const it = cart[cartIdx];
   if (!it || !isCustomizable(it)) return false;
+  const addonAvailable = getAddonGroups(it.cat).some((g) => (g.items || []).some((a) => a.name === addonName));
+  if (!addonAvailable) {
+    showToast("Táto príloha je momentálne vypredaná.");
+    return false;
+  }
   it.unitAddons = normalizeItemUnitAddons(it, it.qty);
   const slot = it.unitAddons[unitIdx];
   if (!slot) return false;
@@ -1464,7 +1499,7 @@ async function submitOrder(e) {
     renderCart();
   }
   if (priceCheck.removedCount > 0) {
-    errEl.textContent = "Niektoré položky v košíku sa zmenili alebo už nie sú v ponuke. Skontrolujte prosím košík a odošlite objednávku znova.";
+    errEl.textContent = "Niektoré položky v košíku sú momentálne vypredané alebo sa zmenila ich ponuka. Skontrolujte prosím košík a odošlite objednávku znova.";
     errEl.hidden = false;
     return;
   }
