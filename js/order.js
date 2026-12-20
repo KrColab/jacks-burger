@@ -320,9 +320,14 @@ function cartDepositTotal() {
 }
 
 function refreshCartPricesFromMenu() {
-  if (typeof MENU === "undefined" || !cart.length) return { changed: false, removedCount: 0 };
+  if (typeof MENU === "undefined" || !cart.length) {
+    return { changed: false, removedCount: 0, removedAddonsCount: 0, removedSaucesCount: 0 };
+  }
   let changed = false;
   let removedCount = 0;
+  let removedAddonsCount = 0;
+  let removedSaucesCount = 0;
+  const availableSauces = new Set(getMenuSauces());
   const verified = [];
 
   cart.forEach((it) => {
@@ -430,7 +435,12 @@ function refreshCartPricesFromMenu() {
         const out = [];
         slot.forEach((a) => {
           const aName = String(a?.name || "");
-          if (!addonMap.has(aName) || seen.has(aName) || out.length >= MAX_ADDONS_PER_ITEM) {
+          if (!addonMap.has(aName)) {
+            removedAddonsCount += 1;
+            changed = true;
+            return;
+          }
+          if (seen.has(aName) || out.length >= MAX_ADDONS_PER_ITEM) {
             changed = true;
             return;
           }
@@ -452,6 +462,20 @@ function refreshCartPricesFromMenu() {
       it.unitAddons = [];
     }
 
+    if (isMenuBurger(it)) {
+      const sauces = normalizeItemSauces(it, it.qty);
+      const nextSauces = sauces.map((s) => {
+        if (s && !availableSauces.has(s)) {
+          removedSaucesCount += 1;
+          changed = true;
+          return "";
+        }
+        return s;
+      });
+      it.sauces = nextSauces;
+      it.sauce = nextSauces[0] || "";
+    }
+
     const nextUnitPrice = calcItemPrice(it.basePrice, it.addons, it.deposit || 0);
     if (nextUnitPrice !== it.price) {
       it.price = nextUnitPrice;
@@ -462,7 +486,7 @@ function refreshCartPricesFromMenu() {
 
   if (removedCount > 0) cart = verified;
   if (changed) saveJSON(CART_KEY, cart);
-  return { changed, removedCount };
+  return { changed, removedCount, removedAddonsCount, removedSaucesCount };
 }
 
 function isMeal(it) {
@@ -1495,11 +1519,13 @@ async function submitOrder(e) {
     return;
   }
   const priceCheck = refreshCartPricesFromMenu();
-  if (priceCheck.changed || priceCheck.removedCount > 0) {
+  const hasSoldOutChanges =
+    priceCheck.removedCount > 0 || priceCheck.removedAddonsCount > 0 || priceCheck.removedSaucesCount > 0;
+  if (priceCheck.changed || hasSoldOutChanges) {
     renderCart();
   }
-  if (priceCheck.removedCount > 0) {
-    errEl.textContent = "Niektoré položky v košíku sú momentálne vypredané alebo sa zmenila ich ponuka. Skontrolujte prosím košík a odošlite objednávku znova.";
+  if (hasSoldOutChanges) {
+    errEl.textContent = "Niektoré položky alebo prílohy v košíku sú momentálne vypredané alebo sa zmenila ich ponuka. Skontrolujte prosím košík a odošlite objednávku znova.";
     errEl.hidden = false;
     return;
   }
@@ -2032,9 +2058,12 @@ if (configured && db) {
     }
   );
   subscribePriceOverrides(db, () => {
-    refreshCartPricesFromMenu();
+    const res = refreshCartPricesFromMenu();
     populateCitySelect();
     renderCart();
+    if (res.removedCount > 0 || res.removedAddonsCount > 0 || res.removedSaucesCount > 0) {
+      showToast("Niektoré položky alebo prílohy v košíku sa práve vypredali a boli upravené.");
+    }
   });
   subscribeScheduleOverrides(db, () => {
     updateModalWarnings();

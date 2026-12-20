@@ -2131,6 +2131,48 @@ dialog.cmodal--edit {
   border-color: rgba(234, 179, 8, .65);
   background: rgba(234, 179, 8, .06);
 }
+.pquick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pquick__btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 12px 16px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(249, 115, 22, .38);
+  background: var(--card);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.pquick__btn:hover {
+  border-color: var(--flame);
+  background: rgba(249, 115, 22, .1);
+}
+.pquick__btn.is-soldout {
+  border-color: rgba(239, 68, 68, .62);
+  background: rgba(239, 68, 68, .16);
+}
+.pquick__btn.is-soldout:hover {
+  border-color: rgba(239, 68, 68, .85);
+  background: rgba(239, 68, 68, .24);
+}
+.pquick__title {
+  font: 700 14px/19px var(--font);
+  color: var(--text);
+}
+.pquick__sub {
+  font: 500 12px/16px var(--font);
+  color: var(--muted);
+}
+.pquick__btn.is-soldout .pquick__title { color: #FECACA; }
+.pquick__btn.is-soldout .pquick__sub { color: #FCA5A5; }
+
 .prow.is-soldout {
   border-color: rgba(239, 68, 68, .55);
   background: rgba(239, 68, 68, .07);
@@ -2293,6 +2335,7 @@ dialog.cmodal--edit {
     flex-direction: column;
     align-items: stretch;
   }
+  .pquick { grid-template-columns: 1fr; }
   .prow__inputs { flex-wrap: wrap; justify-content: flex-end; }
   .prices-search { flex: 1 1 100%; max-width: none; }
 }

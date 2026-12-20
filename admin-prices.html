@@ -14,8 +14,8 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="assets/icon-192.png">
   <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=28">
-  <link rel="stylesheet" href="css/admin.css?v=62">
+  <link rel="stylesheet" href="css/style.css?v=30">
+  <link rel="stylesheet" href="css/admin.css?v=63">
 </head>
 
 <body class="admin-body">
@@ -93,6 +93,17 @@
     <main class="wrap admin-main prices-main">
       <div class="pbanner" id="pricesBanner" hidden role="status" aria-live="polite"></div>
 
+      <div class="pquick" id="pricesQuickSoldOut" role="group" aria-label="Rýchle vypredanie celej kategórie">
+        <button type="button" class="pquick__btn" id="toggleAllBurgersBtn" data-bulk-soldout="burger" aria-pressed="false">
+          <span class="pquick__title">Burgre (došli žemle)</span>
+          <span class="pquick__sub" id="toggleAllBurgersSub">Vypredať všetky burgre</span>
+        </button>
+        <button type="button" class="pquick__btn" id="toggleAllPizzasBtn" data-bulk-soldout="pizza" aria-pressed="false">
+          <span class="pquick__title">Pizza (došlo cesto)</span>
+          <span class="pquick__sub" id="toggleAllPizzasSub">Vypredať všetky pizze</span>
+        </button>
+      </div>
+
       <div class="prices-bar">
         <div class="filter-pills" id="pricesCatFilters" role="group" aria-label="Kategórie cenníka">
           <button type="button" class="filter-pill" data-pcat="all" aria-pressed="true">Všetko</button>
@@ -126,7 +137,7 @@
   </dialog>
 
   <script defer src="js/data.js?v=58"></script>
-  <script type="module" src="js/admin-prices.js?v=62"></script>
+  <script type="module" src="js/admin-prices.js?v=63"></script>
 </body>
 
 </html>

@@ -181,6 +181,40 @@ function renderRowItem({ key, name, meta, priceVal, defaultVal, depositVal = nul
   </div>`;
 }
 
+function getCategoryItemKeys(catKey) {
+  if (typeof MENU === "undefined") return [];
+  return (MENU[catKey]?.items || []).map((it) => priceKeyFor(catKey, it));
+}
+
+function isCategoryAllSoldOut(catKey) {
+  const keys = getCategoryItemKeys(catKey);
+  return keys.length > 0 && keys.every((k) => draft.soldOut?.[k] === true);
+}
+
+function updateBulkSoldOutButtons() {
+  const burgersBtn = $("#toggleAllBurgersBtn");
+  const burgersSub = $("#toggleAllBurgersSub");
+  if (burgersBtn && burgersSub) {
+    const allOut = isCategoryAllSoldOut("burger");
+    burgersBtn.classList.toggle("is-soldout", allOut);
+    burgersBtn.setAttribute("aria-pressed", String(allOut));
+    burgersSub.textContent = allOut
+      ? "Všetky burgre vypredané · kliknutím obnoviť"
+      : "Vypredať všetky burgre";
+  }
+
+  const pizzasBtn = $("#toggleAllPizzasBtn");
+  const pizzasSub = $("#toggleAllPizzasSub");
+  if (pizzasBtn && pizzasSub) {
+    const allOut = isCategoryAllSoldOut("pizza");
+    pizzasBtn.classList.toggle("is-soldout", allOut);
+    pizzasBtn.setAttribute("aria-pressed", String(allOut));
+    pizzasSub.textContent = allOut
+      ? "Všetky pizze vypredané · kliknutím obnoviť"
+      : "Vypredať všetky pizze";
+  }
+}
+
 function updateSoldOutFilterLabel() {
   const pill = document.querySelector('#pricesCatFilters [data-pcat="soldout"]');
   if (!pill) return;
@@ -192,6 +226,7 @@ function renderPrices() {
   const container = $("#pricesContainer");
   if (!container || typeof MENU === "undefined") return;
   updateSoldOutFilterLabel();
+  updateBulkSoldOutButtons();
   const q = norm(searchQuery.trim());
   const matches = (txt) => !q || norm(txt).includes(q);
   const onlySoldOut = activeCat === "soldout";
@@ -572,6 +607,24 @@ $("#pricesCatFilters").addEventListener("click", (e) => {
 
 $("#pricesSearch").addEventListener("input", (e) => {
   searchQuery = e.target.value;
+  renderPrices();
+});
+
+$("#pricesQuickSoldOut")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-bulk-soldout]");
+  if (!btn) return;
+  const catKey = btn.dataset.bulkSoldout;
+  const keys = getCategoryItemKeys(catKey);
+  if (!keys.length) return;
+  const nextSoldOut = !isCategoryAllSoldOut(catKey);
+  if (!draft.soldOut) draft.soldOut = {};
+  keys.forEach((k) => {
+    if (nextSoldOut) draft.soldOut[k] = true;
+    else delete draft.soldOut[k];
+  });
+  hasUnsaved = true;
+  $("#pricesStatus").textContent = "Neuložené zmeny";
+  updateSaveState();
   renderPrices();
 });
 

@@ -259,9 +259,8 @@
         </div>`;
     }
     const tagList = it.tag ? [].concat(it.tag) : [];
-    const soldOutTag = isSoldOut ? `<span class="tag tag--soldout">Vypredané</span>` : "";
-    const tags = tagList.length || soldOutTag
-      ? " " + [soldOutTag, ...tagList.map((t) => `<span class="tag${tagClass(t)}">${esc(t)}</span>`)].filter(Boolean).join(" ") : "";
+    const tags = tagList.length
+      ? " " + tagList.map((t) => `<span class="tag${tagClass(t)}">${esc(t)}</span>`).join(" ") : "";
     const showAl = typeof SHOW_ALLERGENS === "undefined" || SHOW_ALLERGENS;
     const al = showAl && Array.isArray(it.al) && it.al.length
       ? `<div class="item__al" title="${esc(it.al.map((n) => n + " – " + (ALLERGEN_LIST[n] || "")).join("; "))}">Alergény: <b>${it.al.join(", ")}</b></div>` : "";
@@ -300,6 +299,15 @@
     if (cat.note) html += `<p class="cat-note">${esc(cat.note)}</p>`;
     if (cat.menuInfo) html += `<div class="callout"><b>+${eur(cat.menuExtra)}</b><span>${esc(cat.menuInfo)}</span></div>`;
     if (cat.items) {
+      if (cat.items.length > 0 && cat.items.every((it) => Boolean(it.soldOut))) {
+        const soldOutMsg =
+          k === "burger"
+            ? "Všetky burgre sú momentálne vypredané."
+            : k === "pizza"
+              ? "Všetky pizze sú momentálne vypredané."
+              : "Všetky položky v tejto kategórii sú momentálne vypredané.";
+        html += `<div class="cat-soldout" role="status">${esc(soldOutMsg)}</div>`;
+      }
       html += `<div class="items">${cat.items.map((it, i) => itemHTML(it, cat, i, k === "burger", k, false)).join("")}</div>`;
     } else {
       const renderGroup = (g) =>
