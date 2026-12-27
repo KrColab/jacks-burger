@@ -3,6 +3,7 @@
 > Production food-ordering web application, role-based Kitchen/Owner PWA, Web Bluetooth ESC/POS thermal receipt printer integration, and privacy-first cookieless analytics platform running at [jacksburger.sk](https://jacksburger.sk/).
 
 [![Live website](https://img.shields.io/badge/Live%20website-jacksburger.sk-F97316?style=flat-square&logo=google-chrome&logoColor=white)](https://jacksburger.sk/)
+[![CI](https://github.com/KrColab/jacks-burger/actions/workflows/ci.yml/badge.svg)](https://github.com/KrColab/jacks-burger/actions/workflows/ci.yml)
 [![Architecture](https://img.shields.io/badge/Architecture-Vanilla%20ES%20Modules%20%2B%20Firebase-18181B?style=flat-square)](https://github.com/KrColab/jacks-burger)
 [![Hardware](https://img.shields.io/badge/Printing-Web%20Bluetooth%20ESC%2FPOS-2563EB?style=flat-square)](#hardware-integration-web-bluetooth--escpos)
 [![Privacy](https://img.shields.io/badge/Analytics-Zero--Cookie%20GDPR-16A34A?style=flat-square)](#privacy-first-cookieless-analytics)
@@ -150,6 +151,8 @@ flowchart TB
 │   └── ...                     # Brand logos (.webp/.png), PWA icons & Open Graph image
 ├── docs/
 │   └── screenshots/            # Public storefront desktop & mobile portfolio screenshots
+├── tests/                      # Zero-dependency Node.js unit & security hygiene tests
+├── .github/workflows/ci.yml    # GitHub Actions CI running syntax, hygiene & unit tests
 ├── CNAME                       # Custom domain configuration (jacksburger.sk)
 ├── .nojekyll                   # Disables Jekyll processing on GitHub Pages
 ├── robots.txt                  # Allows public indexing while disallowing /admin, /admin-prices & /stats
@@ -170,6 +173,14 @@ python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
 Then open `http://127.0.0.1:8080/` (or `/admin`, `/admin-prices`, `/stats`). Legacy `.html` URLs automatically redirect to clean directory paths on both local static servers and GitHub Pages.
+
+### Running Tests
+
+The repository includes a zero-dependency Node.js (`node:test`) suite covering JavaScript syntax checks, security/SEO hygiene invariants, dynamic pricing & `soldOut` catalog logic, opening-hours normalization, and 58 mm ESC/POS thermal receipt formatting (run automatically on every push and pull request via [GitHub Actions](.github/workflows/ci.yml)):
+
+```bash
+node --import ./tests/helpers/register-loader.mjs --test tests/*.test.mjs
+```
 
 - **Firebase App Check on Localhost:** `js/firebase-config.js` automatically enables `self.FIREBASE_APPCHECK_DEBUG_TOKEN = true` when running on `localhost` or `127.0.0.1`. To test authenticated Firebase calls locally, register the console-printed debug token under **Firebase Console → App Check → Manage debug tokens**.
 - **Production Deployment:** Hosted statically on **GitHub Pages** (`KrColab/jacks-burger`) using `CNAME` (`jacksburger.sk`) and `.nojekyll`, backed by a Firebase Spark project (`europe-west3`).

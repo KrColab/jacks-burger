@@ -986,6 +986,18 @@ dialog.omodal::backdrop {
   font-size: 12px;
 }
 
+.oform__hint {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--muted);
+  transition: color .15s;
+}
+
+.oform__field:has(input[name="payment"][value="Platobný terminál"]:checked) .oform__hint {
+  color: var(--gold-soft, #FDE68A);
+}
+
 .oform__field input[type="text"],
 .oform__field input[type="tel"],
 .oform__field input[type="email"],
