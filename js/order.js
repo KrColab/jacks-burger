@@ -40,7 +40,7 @@ function notifyNewOrderNtfy() {
         Title: "Nova objednavka - Jacks Burger",
         Priority: "high",
         Tags: "hamburger",
-        Click: "https://jacksburger.sk/admin.html"
+        Click: "https://jacksburger.sk/admin/"
       },
       body: "Prisla nova objednavka! Skontroluj administraciu."
     }).catch(() => { });

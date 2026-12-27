@@ -508,18 +508,24 @@
     if (!a || !a.enabled || !a.text) { box.hidden = true; return; }
     const today = bratislavaTodayYMD(); // RRRR-MM-DD
     if ((a.from && today < a.from) || (a.to && today > a.to)) { box.hidden = true; return; }
+    const isClosable = Boolean(a.closable);
     const key = "oznam:" + a.title + "|" + a.text;
-    let dismissed = false;
-    try { dismissed = sessionStorage.getItem(key) === "1"; } catch (e) {}
-    if (dismissed) { box.hidden = true; return; }
+    if (isClosable) {
+      let dismissed = false;
+      try { dismissed = sessionStorage.getItem(key) === "1"; } catch (e) {}
+      if (dismissed) { box.hidden = true; return; }
+    }
 
     const icons = { info: "📢", warning: "⚠️", closed: "⛔" };
     box.className = "notice" + (a.type && a.type !== "info" ? " notice--" + a.type : "");
     $("#noticeIcon").textContent = icons[a.type] || icons.info;
     $("#noticeBody").innerHTML = (a.title ? `<strong>${esc(a.title)}</strong>` : "") + esc(a.text);
     const x = $("#noticeX");
-    x.hidden = !a.closable;
-    x.onclick = () => { box.hidden = true; try { sessionStorage.setItem(key, "1"); } catch (e) {} };
+    x.hidden = !isClosable;
+    x.disabled = !isClosable;
+    x.onclick = isClosable
+      ? () => { box.hidden = true; try { sessionStorage.setItem(key, "1"); } catch (e) {} }
+      : null;
     box.hidden = false;
   }
 

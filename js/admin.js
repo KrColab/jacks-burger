@@ -97,7 +97,7 @@ if ("serviceWorker" in navigator) {
     reloadedForSw = true;
     window.location.reload();
   });
-  navigator.serviceWorker.register("./sw.js").catch((err) => {
+  navigator.serviceWorker.register("/sw.js").catch((err) => {
     console.warn("SW registrácia zlyhala:", err);
   });
 }
@@ -432,8 +432,8 @@ async function sendLocalNotification(order) {
   const body = `${order.name || "Zákazník"} (${order.address || ""})`;
   const options = {
     body,
-    icon: "./assets/icon-192.png",
-    badge: "./assets/icon-192.png",
+    icon: "/assets/icon-192.png",
+    badge: "/assets/icon-192.png",
     tag: "order-" + order.id,
     renotify: true
   };

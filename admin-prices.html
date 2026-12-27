@@ -3,141 +3,23 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>Správa cien | Jack´s Burger Delivery</title>
-  <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#0F0F11">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/png" href="assets/icon-192.png">
-  <link rel="apple-touch-icon" href="assets/icon-192.png">
-  <link rel="stylesheet" href="css/style.css?v=30">
-  <link rel="stylesheet" href="css/admin.css?v=63">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Presmerovanie… | Správa cien</title>
+  <script>(function(){location.replace("/admin-prices/"+location.search+location.hash);})();</script>
+  <meta http-equiv="refresh" content="0; url=/admin-prices/">
+  <style>
+    body { background: #0F0F11; color: #fff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+    a { color: #F97316; text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
+  </style>
 </head>
 
-<body class="admin-body">
-  <!-- Prihlasovacia obrazovka -->
-  <main class="login-wrap" id="loginView">
-    <section class="login-card">
-      <picture>
-        <source srcset="assets/logo.webp" type="image/webp">
-        <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
-      </picture>
-      <h1 class="login-card__title">Správa cien</h1>
-      <p class="login-card__sub">Prihláste sa účtom vlastníka pre úpravu cenníka.</p>
-
-      <div class="awarn" id="configWarning" hidden>
-        Firebase ešte nie je nakonfigurovaný. Doplňte údaje do <code>js/firebase-config.js</code>.
-      </div>
-
-      <form id="loginForm" class="login-form" method="post" action="admin-prices.html" novalidate>
-        <div class="afield">
-          <label for="loginEmail">E-mail</label>
-          <input id="loginEmail" name="email" type="email" required autocomplete="username"
-            placeholder="user@example.com">
-        </div>
-        <div class="afield">
-          <label for="loginPass">Heslo</label>
-          <input id="loginPass" name="password" type="password" required autocomplete="current-password"
-            placeholder="••••••••">
-        </div>
-        <div class="awarn awarn--err" id="loginError" hidden role="alert"></div>
-        <button type="submit" class="btn btn--primary login-form__btn" id="loginSubmitBtn">Prihlásiť sa</button>
-      </form>
-
-      <a href="admin.html" class="login-card__back">← Späť na objednávky</a>
-    </section>
-  </main>
-
-  <!-- Prístup zamietnutý (napr. účet kuchyne) -->
-  <main class="login-wrap" id="forbiddenView" hidden>
-    <section class="login-card">
-      <picture>
-        <source srcset="assets/logo.webp" type="image/webp">
-        <img src="assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
-      </picture>
-      <h1 class="login-card__title">Prístup obmedzený</h1>
-      <p class="login-card__sub">Úprava cenníka je dostupná iba pre účet vlastníka.</p>
-      <a href="admin.html" class="btn btn--primary login-form__btn">Späť na objednávky</a>
-    </section>
-  </main>
-
-  <!-- Editor cien -->
-  <div class="admin-shell" id="pricesView" hidden>
-    <header class="admin-top">
-      <div class="wrap admin-top__in">
-        <div class="admin-top__brand">
-          <picture>
-            <source srcset="assets/logo.webp" type="image/webp">
-            <img src="assets/logo.png" alt="Jack´s Burger" width="96" height="37">
-          </picture>
-          <div>
-            <h1 class="admin-top__title">Správa cien</h1>
-            <div class="admin-live is-live">
-              <span class="dot"></span>
-              <span id="pricesStatus">Načítané predvolené ceny</span>
-            </div>
-          </div>
-        </div>
-        <div class="admin-top__actions">
-          <a href="admin.html" class="btn btn--ghost btn--sm">Späť na objednávky</a>
-          <button type="button" class="btn btn--ghost btn--sm" id="resetPricesBtn">Pôvodné ceny</button>
-          <button type="button" class="btn btn--primary btn--sm" id="savePricesBtn" disabled>Uložiť zmeny</button>
-        </div>
-      </div>
-    </header>
-
-    <main class="wrap admin-main prices-main">
-      <div class="pbanner" id="pricesBanner" hidden role="status" aria-live="polite"></div>
-
-      <div class="pquick" id="pricesQuickSoldOut" role="group" aria-label="Rýchle vypredanie celej kategórie">
-        <button type="button" class="pquick__btn" id="toggleAllBurgersBtn" data-bulk-soldout="burger" aria-pressed="false">
-          <span class="pquick__title">Burgre (došli žemle)</span>
-          <span class="pquick__sub" id="toggleAllBurgersSub">Vypredať všetky burgre</span>
-        </button>
-        <button type="button" class="pquick__btn" id="toggleAllPizzasBtn" data-bulk-soldout="pizza" aria-pressed="false">
-          <span class="pquick__title">Pizza (došlo cesto)</span>
-          <span class="pquick__sub" id="toggleAllPizzasSub">Vypredať všetky pizze</span>
-        </button>
-      </div>
-
-      <div class="prices-bar">
-        <div class="filter-pills" id="pricesCatFilters" role="group" aria-label="Kategórie cenníka">
-          <button type="button" class="filter-pill" data-pcat="all" aria-pressed="true">Všetko</button>
-          <button type="button" class="filter-pill" data-pcat="soldout" aria-pressed="false">Vypredané</button>
-          <button type="button" class="filter-pill" data-pcat="burger" aria-pressed="false">Burgre</button>
-          <button type="button" class="filter-pill" data-pcat="pizza" aria-pressed="false">Pizza</button>
-          <button type="button" class="filter-pill" data-pcat="minutky" aria-pressed="false">Minútky</button>
-          <button type="button" class="filter-pill" data-pcat="napoje" aria-pressed="false">Nápoje</button>
-          <button type="button" class="filter-pill" data-pcat="prilohy" aria-pressed="false">Prílohy a omáčky</button>
-          <button type="button" class="filter-pill" data-pcat="delivery" aria-pressed="false">Donáška</button>
-        </div>
-        <input type="search" id="pricesSearch" class="prices-search" placeholder="Hľadať položku alebo obec…"
-          aria-label="Hľadať položku">
-      </div>
-
-      <div id="pricesContainer" class="psections"></div>
-    </main>
-  </div>
-
-  <!-- Potvrdzovacie okno pre obnovu pôvodných cien -->
-  <dialog class="cmodal" id="resetConfirmModal" closedby="any" aria-labelledby="resetConfirmTitle">
-    <div class="cmodal__panel">
-      <h3 class="cmodal__title" id="resetConfirmTitle">Obnoviť pôvodné ceny</h3>
-      <p class="cmodal__desc">Všetky zmenené ceny, zálohy, poplatky za donášku a vypredané položky sa vrátia na pôvodné hodnoty z ponuky.
-        Táto zmena sa hneď prejaví na hlavnej stránke.</p>
-      <div class="cmodal__actions">
-        <button type="button" class="btn btn--ghost" data-reset-close autofocus>Zrušiť</button>
-        <button type="button" class="abtn abtn--reject" id="confirmResetBtn">Obnoviť pôvodné</button>
-      </div>
-    </div>
-  </dialog>
-
-  <script defer src="js/data.js?v=58"></script>
-  <script type="module" src="js/admin-prices.js?v=63"></script>
+<body>
+  <p>Presmerovávam na <a href="/admin-prices/">/admin-prices/</a>…</p>
 </body>
 
 </html>

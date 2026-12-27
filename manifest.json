@@ -2,7 +2,7 @@
   "name": "Jack's Burger Admin",
   "short_name": "Jack's Admin",
   "description": "Správa online objednávok pre Jack's Burger Delivery",
-  "start_url": "/admin.html",
+  "start_url": "/admin/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

@@ -92,7 +92,7 @@ a:hover { text-decoration: underline; }
   .notice__x { width: 44px; height: 44px; }
 }
 .notice__x:hover { background: rgba(0,0,0,.32); }
-.notice[hidden] { display: none; }
+.notice[hidden], .notice__x[hidden] { display: none; }
 
 /* ---------- Navigácia ---------- */
 .nav { position: sticky; top: 0; z-index: 50; background: rgba(15,15,17,.88); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="sk">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Admin – Objednávky | Jack´s Burger Delivery</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0F0F11">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Jack's Admin">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" type="image/png" href="/assets/icon-192.png">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/css/style.css?v=31">
+  <link rel="stylesheet" href="/css/admin.css?v=63">
+</head>
+
+<body class="admin-body">
+  <!-- Prihlasovacia obrazovka -->
+  <main class="login-wrap" id="loginView">
+    <section class="login-card">
+      <picture>
+        <source srcset="/assets/logo.webp" type="image/webp">
+        <img src="/assets/logo.png" alt="Jack´s Burger Delivery" class="login-card__logo" width="150" height="58">
+      </picture>
+      <h1 class="login-card__title">Správa objednávok</h1>
+      <p class="login-card__sub">Prihláste sa administrátorským účtom prevádzky.</p>
+
+      <div class="awarn" id="adminConfigWarn" hidden>
+        Firebase ešte nie je nakonfigurovaný. Vyplňte údaje v <code>js/firebase-config.js</code> a nahrajte zmeny.
+      </div>
+
+      <form id="loginForm" class="login-form" method="post" action="/admin/" novalidate>
+        <div class="afield">
+          <label for="loginEmail">E-mail</label>
+          <input id="loginEmail" name="email" type="email" required autocomplete="username"
+            placeholder="user@example.com">
+        </div>
+        <div class="afield">
+          <label for="loginPass">Heslo</label>
+          <input id="loginPass" name="password" type="password" required autocomplete="current-password"
+            placeholder="••••••••">
+        </div>
+        <div class="awarn awarn--err" id="loginError" hidden role="alert"></div>
+        <button type="submit" class="btn btn--primary login-form__btn" id="loginSubmitBtn">Prihlásiť sa</button>
+      </form>
+
+      <a href="/" class="login-card__back">← Späť na hlavnú stránku</a>
+    </section>
+  </main>
+
+  <!-- Admin Dashboard -->
+  <div class="admin-shell" id="adminView" hidden>
+    <header class="admin-top">
+      <div class="wrap admin-top__in">
+        <div class="admin-top__brand">
+          <picture>
+            <source srcset="/assets/logo.webp" type="image/webp">
+            <img src="/assets/logo.png" alt="Jack´s Burger" width="96" height="37">
+          </picture>
+          <div>
+            <h1 class="admin-top__title">Správa objednávok <span class="role-badge" id="roleBadge" hidden></span></h1>
+            <div class="admin-status-row">
+              <div class="admin-live" id="liveIndicator">
+                <span class="dot"></span>
+                <span id="liveText">Pripájam sa…</span>
+              </div>
+              <span class="visitors-pill" id="onlineVisitorsBadge" title="Aktuálni návštevníci na webe">
+                <span class="visitors-pill__dot" aria-hidden="true"></span>
+                <span id="onlineVisitorsText">Na webe: 0</span>
+              </span>
+              <div class="tablet-status" id="tabletStatus">
+                <span class="tablet-status__clock" id="tabletClock"></span>
+                <span class="battery-pill" id="batteryBadge" hidden title="Stav batérie zariadenia">
+                  <svg class="battery-icon" viewBox="0 0 24 14" aria-hidden="true">
+                    <rect x="1" y="2" width="18" height="10" rx="2" fill="none" stroke="currentColor"
+                      stroke-width="1.6" />
+                    <rect x="20" y="5" width="2.4" height="4" rx="0.8" fill="currentColor" />
+                    <rect id="batteryFill" x="2.8" y="3.8" width="14.4" height="6.4" rx="1" fill="currentColor" />
+                  </svg>
+                  <svg class="battery-bolt" id="batteryBolt" viewBox="0 0 12 14" hidden aria-hidden="true">
+                    <path d="M7 1L2 8h3.5L4.8 13 10 6H6.5L7 1z" fill="currentColor" />
+                  </svg>
+                  <span id="batteryPct">--%</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="admin-top__actions">
+          <div class="order-mode" id="orderingModeCtrl" role="group" aria-label="Režim online objednávok">
+            <span class="order-mode__lbl">Objednávky:</span>
+            <button type="button" class="order-mode__btn is-auto" data-order-mode="auto"
+              aria-pressed="true">Auto</button>
+            <button type="button" class="order-mode__btn" data-order-mode="on" aria-pressed="false">Zapnuté</button>
+            <button type="button" class="order-mode__btn" data-order-mode="off" aria-pressed="false">Vypnuté</button>
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm" id="printerBtn">Pripojiť tlačiareň</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="notifBtn">Povoliť notifikácie</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="soundBtn" aria-pressed="true">Aktivovať zvuk</button>
+          <button type="button" class="btn btn--ghost btn--sm" id="logoutBtn">Odhlásiť sa</button>
+        </div>
+      </div>
+      <div class="wrap">
+        <p class="ios-tip" id="iosTip" hidden>Tip pre iPhone: pre spoľahlivé notifikácie otvorte túto stránku cez ikonu
+          na ploche (Safari → Zdieľať → Pridať na plochu) a povoľte notifikácie vyššie.</p>
+      </div>
+    </header>
+
+    <main class="wrap admin-main">
+      <div class="awarn awarn--paused" id="orderingPausedAdminWarn" hidden>
+        Online objednávky sú momentálne <strong>VYPNUTÉ</strong>. Na hlavnej stránke sa zobrazuje oznam o pozastavení a
+        zákazníci nemôžu odosielať objednávky.
+      </div>
+      <!-- Nové objednávky (pending) -->
+      <section class="admin-sec" id="pendingSection">
+        <div class="admin-sec__head">
+          <h2 class="title title--sm">Nové objednávky <span class="count-pill" id="pendingCount">0</span></h2>
+        </div>
+        <div class="orders-grid" id="pendingList"></div>
+      </section>
+
+      <!-- Prijaté objednávky v príprave (accepted) -->
+      <section class="admin-sec" id="acceptedSection">
+        <div class="admin-sec__head">
+          <h2 class="title title--sm">Prijaté objednávky <span class="count-pill count-pill--accepted"
+              id="acceptedCount">0</span></h2>
+        </div>
+        <div class="orders-grid" id="acceptedList"></div>
+      </section>
+
+      <!-- História vybavených objednávok -->
+      <section class="admin-sec" id="historySection">
+        <div class="admin-sec__head admin-sec__head--wrap">
+          <div class="history-head__left">
+            <h2 class="title title--sm" id="historyTitle">História objednávok</h2>
+            <span class="history-summary" id="historySummary"></span>
+          </div>
+          <button type="button" class="btn btn--ghost btn--sm history-reset" id="historyResetFilters" hidden>Zrušiť
+            filtre</button>
+        </div>
+
+        <div class="hfilters-bar" role="region" aria-label="Filtre histórie objednávok">
+          <div class="hfilter" id="historyDateGroup">
+            <span class="hfilter__label">Obdobie</span>
+            <div class="fseg" id="historyDateFilters" role="group" aria-label="Filter podľa obdobia">
+              <button type="button" class="filter-pill" data-date-filter="today" aria-pressed="true">Dnes</button>
+              <button type="button" class="filter-pill" data-date-filter="yesterday" aria-pressed="false">Včera</button>
+              <button type="button" class="filter-pill" data-date-filter="7d" aria-pressed="false">7 dní</button>
+              <button type="button" class="filter-pill" data-date-filter="30d" aria-pressed="false">30 dní</button>
+              <button type="button" class="filter-pill" data-date-filter="all" aria-pressed="false">Všetky</button>
+            </div>
+          </div>
+
+          <div class="hfilter">
+            <span class="hfilter__label">Stav</span>
+            <div class="fseg" id="historyFilters" role="group" aria-label="Filter histórie">
+              <button type="button" class="filter-pill" data-filter="all" aria-pressed="true">Všetky</button>
+              <button type="button" class="filter-pill" data-filter="completed" aria-pressed="false">Dokončené</button>
+              <button type="button" class="filter-pill" data-filter="cancelled" aria-pressed="false">Zrušené</button>
+              <button type="button" class="filter-pill" data-filter="rejected" aria-pressed="false">Zamietnuté</button>
+              <button type="button" class="filter-pill" data-filter="expired" aria-pressed="false">Vypršané</button>
+            </div>
+          </div>
+
+          <div class="hfilter">
+            <span class="hfilter__label">Platba</span>
+            <div class="fseg" id="historyPaymentFilters" role="group" aria-label="Filter podľa platby">
+              <button type="button" class="filter-pill" data-payment-filter="all" aria-pressed="true">Všetky</button>
+              <button type="button" class="filter-pill" data-payment-filter="cash"
+                aria-pressed="false">Hotovosť</button>
+              <button type="button" class="filter-pill" data-payment-filter="card" aria-pressed="false">Karta</button>
+            </div>
+          </div>
+
+          <div class="hfilter">
+            <span class="hfilter__label">Doručenie</span>
+            <div class="fseg" id="historyDeliveryFilters" role="group" aria-label="Filter podľa spôsobu doručenia">
+              <button type="button" class="filter-pill" data-delivery-filter="all" aria-pressed="true">Všetky</button>
+              <button type="button" class="filter-pill" data-delivery-filter="delivery"
+                aria-pressed="false">Donáška</button>
+              <button type="button" class="filter-pill" data-delivery-filter="pickup" aria-pressed="false">Osobný
+                odber</button>
+            </div>
+          </div>
+        </div>
+        <div class="history-list" id="historyList"></div>
+      </section>
+
+      <!-- Správa pracovnej doby, voľna a oznamu (len vlastník) -->
+      <section class="admin-card-link" id="adminScheduleCard" hidden>
+        <div class="admin-card-link__info">
+          <h2 class="admin-card-link__title">Otváracia doba, voľno a oznam</h2>
+          <p class="admin-card-link__desc" id="adminScheduleSummary">Úprava otváracích hodín, sviatkov, dovolenky a
+            oznamu na hlavnej stránke.</p>
+        </div>
+        <button type="button" class="btn btn--primary btn--sm" id="openScheduleBtn">Upraviť rozvrh</button>
+      </section>
+
+      <!-- Správa cien (len vlastník) -->
+      <section class="admin-card-link" id="adminPricesCard" hidden>
+        <div class="admin-card-link__info">
+          <h2 class="admin-card-link__title">Správa cien</h2>
+          <p class="admin-card-link__desc">Úprava cien burgrov, pízz, minútok, nápojov, záloh, príloh a donášky.</p>
+        </div>
+        <a class="btn btn--primary btn--sm" href="/admin-prices/">Upraviť ceny</a>
+      </section>
+
+      <!-- Štatistiky návštevnosti (len vlastník) -->
+      <section class="admin-card-link" id="adminStatsCard" hidden>
+        <div class="admin-card-link__info">
+          <h2 class="admin-card-link__title">Štatistiky návštevnosti</h2>
+          <p class="admin-card-link__desc">Živý počet návštevníkov, zdroje návštev, hodinová špička a konverzie bez cookies.</p>
+        </div>
+        <a class="btn btn--primary btn--sm" href="/stats/">Otvoriť štatistiky</a>
+      </section>
+    </main>
+  </div>
+
+  <!-- Potvrdzovacie okno pre zmazanie / zrušenie objednávky -->
+  <dialog class="cmodal" id="adminConfirmModal" closedby="any" aria-labelledby="confirmTitle">
+    <div class="cmodal__panel">
+      <h3 class="cmodal__title" id="confirmTitle">Potvrdiť akciu</h3>
+      <p class="cmodal__desc" id="confirmDesc"></p>
+      <div class="cmodal__summary" id="confirmSummary"></div>
+      <div class="cmodal__actions">
+        <button type="button" class="btn btn--ghost" id="confirmCancelBtn" data-confirm-close
+          autofocus>Ponechať</button>
+        <button type="button" class="abtn abtn--reject" id="confirmOkBtn">Potvrdiť</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Okno pre úpravu prijatej objednávky (majiteľ aj kuchyňa) -->
+  <dialog class="cmodal cmodal--edit" id="adminEditModal" aria-labelledby="editModalTitle">
+    <div class="cmodal__panel cmodal__panel--edit">
+      <div class="cmodal__head">
+        <h3 class="cmodal__title" id="editModalTitle">Upraviť objednávku</h3>
+        <button type="button" class="cmodal__close" data-edit-close aria-label="Zavrieť úpravu">×</button>
+      </div>
+      <form id="editOrderForm" class="eform" novalidate>
+        <div class="awarn" id="editOrderError" hidden role="alert"></div>
+
+        <div class="esec">
+          <div class="esec__title">Položky</div>
+          <div id="editItemsList" class="eitems"></div>
+          <div class="eadd-bar">
+            <select id="editAddItemSelect" aria-label="Pridať položku z menu"></select>
+            <button type="button" class="btn btn--ghost btn--sm" id="editAddItemBtn">+ Pridať</button>
+          </div>
+        </div>
+
+        <div class="esec">
+          <div class="esec__title">Doručenie, platba a čas</div>
+          <div class="egrid egrid--3">
+            <label class="efield">
+              <span>Spôsob prevzatia</span>
+              <select id="editDeliveryType">
+                <option value="delivery">Donáška</option>
+                <option value="pickup">Osobný odber</option>
+              </select>
+            </label>
+            <label class="efield">
+              <span>Platba</span>
+              <select id="editPayment">
+                <option value="Hotovosť">Hotovosť</option>
+                <option value="Platobný terminál">Karta (terminál)</option>
+              </select>
+            </label>
+            <label class="efield">
+              <span>Odhadovaný čas (min)</span>
+              <input type="number" id="editEta" min="30" max="240" step="5" required>
+            </label>
+          </div>
+          <div id="editAddressWrap" class="egrid egrid--addr">
+            <label class="efield">
+              <span>Obec</span>
+              <select id="editCity"></select>
+            </label>
+            <label class="efield">
+              <span>Ulica / adresa</span>
+              <input type="text" id="editStreet" maxlength="100">
+            </label>
+            <label class="efield">
+              <span>Číslo domu</span>
+              <input type="text" id="editHouseNo" maxlength="20">
+            </label>
+            <label class="efield">
+              <span>Poschodie</span>
+              <input type="text" id="editFloor" maxlength="20">
+            </label>
+          </div>
+        </div>
+
+        <div class="esec">
+          <div class="esec__title">Zákazník a poznámka</div>
+          <div class="egrid egrid--3">
+            <label class="efield">
+              <span>Meno *</span>
+              <input type="text" id="editFirstName" maxlength="40" required>
+            </label>
+            <label class="efield">
+              <span>Priezvisko *</span>
+              <input type="text" id="editLastName" maxlength="40" required>
+            </label>
+            <label class="efield">
+              <span>Telefón *</span>
+              <input type="tel" id="editPhone" maxlength="30" required>
+            </label>
+          </div>
+          <label class="efield">
+            <span>Poznámka</span>
+            <textarea id="editNote" rows="2" maxlength="400"></textarea>
+          </label>
+        </div>
+
+        <div class="esummary">
+          <div class="esummary__row">
+            <span>Medzisúčet položiek</span>
+            <span id="editSubtotalVal">0,00 €</span>
+          </div>
+          <label class="esummary__row esummary__row--input">
+            <span>Donáška (€)</span>
+            <input type="number" id="editDeliveryFee" min="0" max="50" step="0.5" value="0">
+          </label>
+          <div class="esummary__total">
+            <span>Spolu na úhradu</span>
+            <strong id="editTotalVal">0,00 €</strong>
+          </div>
+        </div>
+
+        <div class="cmodal__actions">
+          <button type="button" class="btn btn--ghost" data-edit-close>Zrušiť</button>
+          <button type="submit" class="abtn abtn--accept" id="editSaveBtn">Uložiť zmeny</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Okno pôvodnej objednávky pred úpravou (len vlastník) -->
+  <dialog class="cmodal cmodal--edit" id="adminRevisionsModal" closedby="any" aria-labelledby="revModalTitle">
+    <div class="cmodal__panel cmodal__panel--edit">
+      <div class="emodal__head">
+        <div>
+          <h3 class="cmodal__title" id="revModalTitle">Pôvodná objednávka pred úpravou</h3>
+          <p class="emodal__sub" id="revisionsOrderMeta"></p>
+        </div>
+        <button type="button" class="emodal__close" data-rev-close aria-label="Zavrieť">×</button>
+      </div>
+      <div id="revisionsBody" class="rev-body"></div>
+      <div class="cmodal__actions">
+        <button type="button" class="btn btn--ghost" data-rev-close>Zavrieť</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="cmodal cmodal--edit" id="adminScheduleModal" aria-labelledby="schedModalTitle">
+    <div class="cmodal__panel cmodal__panel--edit">
+      <div class="cmodal__head">
+        <h3 class="cmodal__title" id="schedModalTitle">Otváracia doba, voľno a oznam</h3>
+        <button type="button" class="cmodal__close" data-sched-close aria-label="Zavrieť rozvrh">×</button>
+      </div>
+      <form id="scheduleForm" class="eform" novalidate>
+        <div class="awarn" id="scheduleModalError" hidden role="alert"></div>
+
+        <div class="esec">
+          <div class="esec__title">Oznam na vrchu stránky a mimoriadne voľno</div>
+          <label class="sched-check">
+            <input type="checkbox" id="schedNoticeEnabled">
+            <span>Zobraziť oznam na vrchu hlavnej stránky</span>
+          </label>
+          <div class="egrid">
+            <label class="efield">
+              <span>Typ oznamu</span>
+              <select id="schedNoticeType">
+                <option value="info">Oznam (oranžový)</option>
+                <option value="warning">Upozornenie (žltý)</option>
+                <option value="closed">Zatvorené / Voľno (červený – vypne objednávky)</option>
+              </select>
+            </label>
+            <label class="efield">
+              <span>Nadpis (voliteľné)</span>
+              <input type="text" id="schedNoticeTitle" maxlength="80" placeholder="Napr. Dovolenka alebo Oznam">
+            </label>
+          </div>
+          <label class="efield">
+            <span>Text oznamu</span>
+            <textarea id="schedNoticeText" rows="2" maxlength="300"
+              placeholder="Napr. Dnes máme z technických príčin zatvorené."></textarea>
+          </label>
+          <div class="egrid">
+            <label class="efield">
+              <span>Platí od dátumu (voliteľné)</span>
+              <input type="date" id="schedNoticeFrom">
+            </label>
+            <label class="efield">
+              <span>Platí do dátumu (voliteľné)</span>
+              <input type="date" id="schedNoticeTo">
+            </label>
+          </div>
+          <p class="sched-hint">Pri prázdnych dátumoch platí oznam typu „Zatvorené / Voľno“ iba na dnešný deň.</p>
+          <label class="sched-check">
+            <input type="checkbox" id="schedNoticeClosable">
+            <span>Návštevník môže oznam zavrieť krížikom</span>
+          </label>
+        </div>
+
+        <div class="esec">
+          <div class="sched-sec-head">
+            <div class="esec__title">Voľno a zmenené hodiny na konkrétne dátumy</div>
+            <button type="button" class="btn btn--ghost btn--sm" id="schedAddSpecialBtn">+ Pridať voľno /
+              výnimku</button>
+          </div>
+          <div id="schedSpecialList" class="sched-special-list"></div>
+          <p class="sched-hint">Zmeny sa v týždennej tabuľke „Otváracia doba“ automaticky zobrazia počas daného týždňa.
+          </p>
+        </div>
+
+        <div class="esec">
+          <div class="esec__title">Týždenná otváracia doba</div>
+          <div id="schedHoursList" class="sched-hours"></div>
+        </div>
+
+        <div class="cmodal__actions sched-actions">
+          <button type="button" class="btn btn--ghost btn--sm sched-actions__reset" id="schedResetBtn">Obnoviť
+            predvolené</button>
+          <div class="sched-actions__right">
+            <button type="button" class="btn btn--ghost" data-sched-close>Zrušiť</button>
+            <button type="submit" class="btn btn--primary" id="schedSaveBtn">Uložiť zmeny</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <script defer src="/js/data.js?v=58"></script>
+  <script type="module" src="/js/admin.js?v=66"></script>
+</body>
+
+</html>
