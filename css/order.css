@@ -61,6 +61,20 @@
   color: inherit;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes cartBump {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.32); }
+    70% { transform: scale(.94); }
+    100% { transform: scale(1); }
+  }
+
+  .cart-btn__count.is-bump,
+  .stickybar__cart.is-bump {
+    animation: cartBump .34s cubic-bezier(.22, 1, .36, 1);
+  }
+}
+
 /* ---------- Karty menu: tlačidlá Pridať do košíka ---------- */
 .item__actions {
   margin-top: auto;
@@ -99,6 +113,13 @@
 
 .item__add:active {
   transform: scale(.98);
+}
+
+.item__add.is-added,
+.item__add.is-added:hover {
+  border-color: rgba(34, 197, 94, .65);
+  background: rgba(34, 197, 94, .18);
+  color: #86EFAC;
 }
 
 .item__add--menu {
@@ -155,6 +176,15 @@ dialog.omodal {
   background: transparent;
   color: inherit;
   overscroll-behavior: contain;
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: .26s;
+  transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+  transition-behavior: allow-discrete;
+}
+
+dialog.omodal:modal {
+  overscroll-behavior: contain;
 }
 
 dialog.omodal[open] {
@@ -162,12 +192,58 @@ dialog.omodal[open] {
   flex-direction: column;
 }
 
+dialog.omodal[open]:where(:not([data-closing])) {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.omodal {
+    transform: translateX(100%);
+  }
+
+  dialog.omodal[open]:where(:not([data-closing])) {
+    transform: translateX(0);
+  }
+}
+
+@starting-style {
+  dialog.omodal[open]:where(:not([data-closing])) {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @starting-style {
+    dialog.omodal[open]:where(:not([data-closing])) {
+      transform: translateX(100%);
+    }
+  }
+}
+
 dialog.omodal::backdrop {
-  background: rgba(0, 0, 0, .72);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background-color: rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
   overflow: hidden;
   overscroll-behavior: contain;
+  transition-property: background-color, backdrop-filter, -webkit-backdrop-filter, display, overlay;
+  transition-duration: .26s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog.omodal[open]:where(:not([data-closing]))::backdrop {
+  background-color: rgba(0, 0, 0, .72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+@starting-style {
+  dialog.omodal[open]:where(:not([data-closing]))::backdrop {
+    background-color: rgba(0, 0, 0, 0);
+    backdrop-filter: blur(0px);
+    -webkit-backdrop-filter: blur(0px);
+  }
 }
 
 .omodal__panel {
@@ -175,6 +251,7 @@ dialog.omodal::backdrop {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: contain;
   background: var(--card);
   border-left: 1px solid var(--border);
   box-shadow: -16px 0 48px rgba(0, 0, 0, .65);
@@ -253,6 +330,7 @@ dialog.omodal::backdrop {
 .omodal__body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px 20px calc(24px + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
@@ -1368,10 +1446,41 @@ dialog.omodal::backdrop {
   display: flex;
   align-items: center;
   gap: 12px;
+  opacity: 1;
+  translate: 0 0;
+  transition-property: opacity, translate, display;
+  transition-duration: .24s;
+  transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@starting-style {
+  .order-toast {
+    opacity: 0;
+    translate: 0 14px;
+  }
+}
+
+.order-toast:where([hidden], [data-closing]) {
+  opacity: 0;
+  translate: 0 14px;
 }
 
 .order-toast[hidden] {
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .order-toast,
+  .order-toast:where([hidden], [data-closing]) {
+    translate: none;
+  }
+
+  @starting-style {
+    .order-toast {
+      translate: none;
+    }
+  }
 }
 
 .order-toast button {

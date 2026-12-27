@@ -149,7 +149,7 @@ a:hover { text-decoration: underline; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(34,197,94,0); } }
 
 /* ---------- Pás výhod ---------- */
-.strip { background: var(--card); border-block: 1px solid var(--border); }
+.strip { position: relative; background: var(--card); border-block: 1px solid var(--border); }
 .strip__in { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px 24px; padding: 20px 0; }
 .perk { display: flex; align-items: center; gap: 14px; }
 .perk__icon { flex: none; width: 46px; height: 46px; display: grid; place-items: center; border-radius: var(--r-md); color: var(--flame); background: rgba(249,115,22,.1); border: 1px solid rgba(249,115,22,.28); }
@@ -160,7 +160,18 @@ a:hover { text-decoration: underline; }
 
 /* ---------- Sekcie ---------- */
 .section { padding: clamp(48px, 7vw, 96px) 0; }
-.section--alt { background: var(--card); border-block: 1px solid var(--border); }
+.section--alt { position: relative; background: radial-gradient(640px 140px at 50% 0%, rgba(249,115,22,.07), transparent 72%), var(--card); border-block: 1px solid var(--border); }
+.section--alt::before,
+.footer::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(249,115,22,.34) 28%, rgba(234,179,8,.26) 72%, transparent);
+}
 .title { font-family: var(--head); font-weight: 600; color: var(--text); text-transform: uppercase; letter-spacing: .02em; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; margin: 0 0 6px; }
 .title--split { display: flex; flex-direction: column; align-items: flex-start; }
 .title__sub { margin-top: 6px; font: 500 1rem/1.45 var(--font); text-transform: none; letter-spacing: 0; color: var(--text-2); }
@@ -248,6 +259,16 @@ a:hover { text-decoration: underline; }
 .extra-addons__sum:hover .extra-addons__hint { color: #fff; }
 .extra-addons__body { padding: 4px 16px 18px; border-top: 1px solid var(--border); }
 .extra-addons__body .group-title:first-child { margin-top: 16px; }
+.extra-addons::details-content,
+.legal::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+.extra-addons:not([open])::details-content,
+.legal:not([open])::details-content {
+  block-size: 0;
+}
 
 /* ---------- Alergény ---------- */
 .allergens { margin: 24px 0 0; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); }
@@ -357,7 +378,7 @@ a:hover { text-decoration: underline; }
 .map-placeholder__note { max-width: 340px; margin: 4px 0 0; color: var(--muted); font-size: 12px; line-height: 17px; }
 
 /* ---------- Pätička ---------- */
-.footer { padding: 40px 0 90px; border-top: 1px solid var(--border); text-align: center; background: var(--canvas); }
+.footer { position: relative; padding: 40px 0 90px; border-top: 1px solid var(--border); text-align: center; background: var(--canvas); }
 .footer img { margin: 0 auto 14px; opacity: .9; }
 .footer p { margin: 6px 0; color: var(--muted); }
 .footer .small { font-size: 12px; line-height: 18px; }
@@ -421,6 +442,53 @@ a:hover { text-decoration: underline; }
 @media (pointer: coarse) {
   .tab { min-height: 44px; display: inline-flex; align-items: center; }
   .stickybar .btn { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .extra-addons::details-content,
+  .legal::details-content {
+    transition-property: block-size, content-visibility, display;
+    transition-duration: .28s;
+    transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+    transition-behavior: allow-discrete;
+  }
+
+  @keyframes panelReveal {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .menu-panel:not([hidden]) {
+    animation: panelReveal .24s cubic-bezier(.22, 1, .36, 1);
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes sectionReveal {
+      from { opacity: 0; transform: translateY(24px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #donaska .title,
+    #donaska .zone,
+    #donaska .donaska-card,
+    #info .title,
+    #info .card,
+    #kontakt .title,
+    #kontakt .card,
+    #kontakt .map-wrap,
+    .footer .wrap {
+      animation: sectionReveal auto linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
+    }
+  }
+
+  .reveal-pending {
+    opacity: 0;
+    transform: translateY(22px);
+    transition: opacity .52s cubic-bezier(.22, 1, .36, 1), transform .52s cubic-bezier(.22, 1, .36, 1);
+  }
+  .reveal-pending.is-visible {
+    opacity: 1;
+    transform: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

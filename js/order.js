@@ -607,15 +607,15 @@ function addToCart(name, price, variant, cat, deposit = 0) {
   const resolvedCat = cat || detectCat(name);
   if (isItemSoldOut(name, resolvedCat)) {
     showToast("Táto položka je momentálne vypredaná.");
-    return;
+    return false;
   }
   if (isMeal({ cat: resolvedCat }) && cartMealCount() >= MAX_MEALS) {
     showToast(
       `Maximálny limit je ${MAX_MEALS} jedál na jednu online objednávku. Pri väčšej objednávke zavolajte na 0951 473 213.`,
       "Zavrieť",
-      () => { $("#orderToast").hidden = true; }
+      () => { hideToast(); }
     );
-    return;
+    return false;
   }
   const dep = Number(deposit || detectDeposit(name) || 0);
   const idx = cart.findIndex(
@@ -665,7 +665,9 @@ function addToCart(name, price, variant, cat, deposit = 0) {
     })
   );
   renderCart();
+  triggerCartBump();
   showToast(`Pridané: ${name}`);
+  return true;
 }
 
 function setItemSauce(cartIdx, slotIdx, sauce) {
@@ -767,7 +769,7 @@ function changeQty(idx, delta) {
     showToast(
       `Maximálny limit je ${MAX_MEALS} jedál na jednu online objednávku. Pri väčšej objednávke zavolajte na 0951 473 213.`,
       "Zavrieť",
-      () => { $("#orderToast").hidden = true; }
+      () => { hideToast(); }
     );
     return;
   }
@@ -1200,13 +1202,91 @@ function updateModalWarnings() {
   }
 }
 
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = "none";
+  supportsDisplayTransition = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
+}
+
+async function waitFiniteAnimations(el, timeoutMs = 400) {
+  if (typeof el.getAnimations !== "function") return;
+  const anims = el
+    .getAnimations({ subtree: true })
+    .filter((a) => a.effect?.getTiming?.().iterations !== Infinity);
+  if (anims.length === 0) return;
+  await Promise.race([
+    Promise.allSettled(anims.map((a) => a.finished)),
+    new Promise((r) => setTimeout(r, timeoutMs))
+  ]);
+}
+
+const addBtnTimers = new WeakMap();
+function flashAddButton(btn) {
+  if (!btn) return;
+  if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
+  btn.textContent = "✓ Pridané";
+  btn.classList.add("is-added");
+  const prev = addBtnTimers.get(btn);
+  if (prev) clearTimeout(prev);
+  addBtnTimers.set(
+    btn,
+    setTimeout(() => {
+      if (btn.dataset.origLabel) btn.textContent = btn.dataset.origLabel;
+      btn.classList.remove("is-added");
+      addBtnTimers.delete(btn);
+    }, 650)
+  );
+}
+
+function triggerCartBump() {
+  const targets = [$("#cartCount"), $("#barCartBtn")];
+  for (const el of targets) {
+    if (!el || el.hidden) continue;
+    el.classList.remove("is-bump");
+    void el.offsetWidth;
+    el.classList.add("is-bump");
+    el.addEventListener("animationend", () => el.classList.remove("is-bump"), { once: true });
+  }
+}
+
+async function hideToast() {
+  clearTimeout(toastTimer);
+  const el = $("#orderToast");
+  if (!el || el.hidden) return;
+  if (canTransitionDisplay()) {
+    el.hidden = true;
+    return;
+  }
+  if (el.hasAttribute("data-closing")) return;
+  el.setAttribute("data-closing", "");
+  await waitFiniteAnimations(el, 350);
+  if (!el.hasAttribute("data-closing")) return;
+  el.removeAttribute("data-closing");
+  el.hidden = true;
+}
+
 function showToast(text, actionLabel = "Otvoriť košík", onAction = null) {
   const el = $("#orderToast");
   if (!el) return;
   el.innerHTML = `<span>${esc(text)}</span><button type="button" id="toastActionBtn">${esc(actionLabel)}</button>`;
+  el.removeAttribute("data-closing");
   el.hidden = false;
   $("#toastActionBtn").onclick = () => {
-    el.hidden = true;
+    hideToast();
     if (onAction) {
       onAction();
     } else {
@@ -1215,7 +1295,7 @@ function showToast(text, actionLabel = "Otvoriť košík", onAction = null) {
   };
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
-    el.hidden = true;
+    hideToast();
   }, 3400);
 }
 
@@ -1223,6 +1303,7 @@ function showToast(text, actionLabel = "Otvoriť košík", onAction = null) {
 function openModal(id) {
   const modal = $("#" + id);
   if (!modal) return;
+  modal.removeAttribute("data-closing");
   if (id === "cartModal") renderCart();
   if (id === "ordersModal") renderMyOrders();
   if (!modal.open) modal.showModal();
@@ -1231,10 +1312,28 @@ function openModal(id) {
   if (heading) heading.focus({ preventScroll: true });
 }
 
-function closeModal(id) {
+async function closeModal(id, { immediate = false } = {}) {
   const modal = $("#" + id);
-  if (!modal) return;
+  if (!modal || !modal.open) return;
+  if (immediate || supportsTopLayerExit()) {
+    modal.removeAttribute("data-closing");
+    modal.close();
+    return;
+  }
+  if (modal.hasAttribute("data-closing")) return;
+  modal.setAttribute("data-closing", "");
+  await waitFiniteAnimations(modal, 400);
+  if (!modal.hasAttribute("data-closing")) return;
+  modal.removeAttribute("data-closing");
   if (modal.open) modal.close();
+}
+
+for (const dialog of document.querySelectorAll("dialog.omodal")) {
+  dialog.addEventListener("cancel", (e) => {
+    if (supportsTopLayerExit()) return;
+    e.preventDefault();
+    closeModal(dialog.id);
+  });
 }
 
 if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElement.prototype)) {
@@ -1248,7 +1347,7 @@ if (typeof HTMLDialogElement !== "undefined" && !("closedBy" in HTMLDialogElemen
       pressedOutside = dialog.open && isOutsideDialog(e, dialog);
     });
     dialog.addEventListener("pointerup", (e) => {
-      if (pressedOutside && dialog.open && isOutsideDialog(e, dialog)) dialog.close();
+      if (pressedOutside && dialog.open && isOutsideDialog(e, dialog)) closeModal(dialog.id);
       pressedOutside = false;
     });
   }
@@ -1786,7 +1885,7 @@ async function submitOrder(e) {
     saveJSON(CART_KEY, cart);
     form.note.value = "";
     renderCart();
-    closeModal("cartModal");
+    closeModal("cartModal", { immediate: true });
     openModal("ordersModal");
   } catch (err) {
     console.error("Chyba odoslania objednávky:", err);
@@ -1804,7 +1903,9 @@ function bindEvents() {
   $("#menuOut").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-add-name]");
     if (btn) {
-      addToCart(btn.dataset.addName, btn.dataset.addPrice, btn.dataset.addVariant, btn.dataset.addCat || "", Number(btn.dataset.addDeposit || 0));
+      if (addToCart(btn.dataset.addName, btn.dataset.addPrice, btn.dataset.addVariant, btn.dataset.addCat || "", Number(btn.dataset.addDeposit || 0))) {
+        flashAddButton(btn);
+      }
       return;
     }
 
@@ -1827,7 +1928,7 @@ function bindEvents() {
           ? "Najprv pridajte do košíka pizzu"
           : "Najprv pridajte do košíka burger alebo pizzu";
       showToast(msg, "Zavrieť", () => {
-        $("#orderToast").hidden = true;
+        hideToast();
       });
       return;
     }
@@ -1836,6 +1937,8 @@ function bindEvents() {
       const { it, idx, unit } = targets[0];
       const addedQty = addAddonToItem(idx, unit, addonName, addonPrice);
       if (typeof addedQty === "number") {
+        triggerCartBump();
+        flashAddButton(addonBtn);
         showToast(addedQty > 1 ? `Pridané k ${it.name}: ${addedQty}× ${addonName}` : `Pridané k ${it.name}: + ${addonName}`);
       }
       return;
@@ -1942,7 +2045,7 @@ function bindEvents() {
     openModal("ordersModal");
   });
   $("#switchToOrdersBtn").addEventListener("click", () => {
-    closeModal("cartModal");
+    closeModal("cartModal", { immediate: true });
     openModal("ordersModal");
   });
 

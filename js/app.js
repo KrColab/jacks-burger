@@ -683,6 +683,33 @@
     }
   }
 
+  function initSectionReveals() {
+    if (window.CSS && typeof CSS.supports === "function" &&
+        CSS.supports("(animation-timeline: view()) and (animation-range: entry)")) return;
+    if (typeof matchMedia !== "function" ||
+        !matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const targets = document.querySelectorAll(
+      "#donaska .title, #donaska .zone, #donaska .donaska-card, #info .title, #info .card, #kontakt .title, #kontakt .card, #kontakt .map-wrap, .footer .wrap"
+    );
+    const cutoff = window.innerHeight * 0.94;
+    const io = new IntersectionObserver((entries, observer) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.05, rootMargin: "0px 0px -6% 0px" });
+
+    targets.forEach((el) => {
+      if (el.getBoundingClientRect().top > cutoff) {
+        el.classList.add("reveal-pending");
+        io.observe(el);
+      }
+    });
+  }
+
   /* ---------- Init ---------- */
   window.JACKS_HOURS = { getOnlineOrderWindow };
   initChristmasTheme();
@@ -695,6 +722,7 @@
   bindNavPicker();
   bindMapLoader();
   renderZones();
+  initSectionReveals();
   renderHours();
   renderStatus();
   setInterval(() => { renderNotice(); renderStatus(); renderHours(); }, 60000);
