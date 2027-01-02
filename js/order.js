@@ -12,12 +12,15 @@ import {
 import {
   collection,
   doc,
+  getDoc,
+  getDocFromServer,
   setDoc,
   increment,
   writeBatch,
   query,
   where,
   getDocs,
+  getDocsFromServer,
   onSnapshot,
   serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -67,6 +70,16 @@ let subscribedUid = null;
 let myOrders = [];
 let unsubOrders = null;
 let resubscribeTimer = null;
+const EXPIRY_VERIFY_GRACE_MS = 12000;
+const PENDING_POLL_MS = 8000;
+const POST_EXPIRY_POLL_WINDOW_MS = 90000;
+let pendingPollTimer = null;
+let visibilityRetryTimer = null;
+let lastHiddenAt = 0;
+let syncOrdersInFlight = false;
+let syncOrdersQueued = false;
+const verifiedPendingAt = new Map();
+const verifyingOrderIds = new Set();
 let toastTimer = null;
 let orderingMode = "auto";
 let orderingPausedMsg = DEFAULT_PAUSED_MESSAGE;
@@ -1305,7 +1318,10 @@ function openModal(id) {
   if (!modal) return;
   modal.removeAttribute("data-closing");
   if (id === "cartModal") renderCart();
-  if (id === "ordersModal") renderMyOrders();
+  if (id === "ordersModal") {
+    renderMyOrders();
+    if (currentUid) syncMyOrdersOnce(currentUid);
+  }
   if (!modal.open) modal.showModal();
   if (id === "cartModal") requestAnimationFrame(syncCartStickyFoot);
   const heading = modal.querySelector(".omodal__title[tabindex]");
@@ -1380,9 +1396,13 @@ function fmtDateTime(order) {
   }).format(new Date(ms));
 }
 
-function effectiveStatus(order) {
-  if (order.status === "pending" && order.expiresAt && Date.now() >= order.expiresAt) {
-    return "expired";
+function effectiveStatus(order, now = Date.now()) {
+  if (order.status === "pending" && order.expiresAt && now >= order.expiresAt) {
+    const lastVerified = verifiedPendingAt.get(order.id) || 0;
+    if (lastVerified >= order.expiresAt || now >= order.expiresAt + EXPIRY_VERIFY_GRACE_MS) {
+      return "expired";
+    }
+    return "pending";
   }
   return order.status || "pending";
 }
@@ -1428,7 +1448,7 @@ function renderMyOrders() {
         st === "pending"
           ? `<div class="my-order__countdown">
                <div class="my-order__countdown-row">
-                 <span>Čakáme na potvrdenie kuchyne</span>
+                 <span>${rem <= 0 ? "Overujem potvrdenie prevádzkou…" : "Čakáme na potvrdenie kuchyne"}</span>
                  <span class="my-order__timer">${fmtMMSS(rem)}</span>
                </div>
                <div class="my-order__bar"><span style="width:${pct.toFixed(1)}%"></span></div>
@@ -1490,6 +1510,7 @@ function renderMyOrders() {
         </article>`;
     })
     .join("");
+  syncPendingPollTimer();
 }
 
 function sortMyOrders(list) {
@@ -1500,21 +1521,127 @@ function sortMyOrders(list) {
   });
 }
 
-async function syncMyOrdersOnce(uid) {
-  if (!db || !uid) return;
-  try {
-    const q = query(collection(db, "orders"), where("customerUid", "==", uid));
-    const snap = await getDocs(q);
-    myOrders = sortMyOrders(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    renderMyOrders();
-  } catch (err) {
-    console.warn("Synchronizácia objednávok zlyhala:", err);
+function mergeOrdersWithOptimistic(serverDocs) {
+  const now = Date.now();
+  const byId = new Map(serverDocs.map((o) => [o.id, o]));
+  myOrders.forEach((o) => {
+    if (
+      o.status === "pending" &&
+      o.localCreatedAt &&
+      now - o.localCreatedAt < 15000 &&
+      !byId.has(o.id)
+    ) {
+      byId.set(o.id, o);
+    }
+  });
+  return sortMyOrders(Array.from(byId.values()));
+}
+
+function getOrdersNeedingPoll(now = Date.now()) {
+  return myOrders.filter(
+    (o) =>
+      o.status === "pending" &&
+      (!o.expiresAt || now < o.expiresAt + POST_EXPIRY_POLL_WINDOW_MS)
+  );
+}
+
+function stopPendingPollTimer() {
+  if (pendingPollTimer) {
+    clearInterval(pendingPollTimer);
+    pendingPollTimer = null;
   }
 }
 
-function subscribeMyOrders(uid) {
+function syncPendingPollTimer() {
+  if (!db || !currentUid || document.visibilityState === "hidden" || getOrdersNeedingPoll().length === 0) {
+    stopPendingPollTimer();
+    return;
+  }
+  if (pendingPollTimer) return;
+  pendingPollTimer = setInterval(() => {
+    if (document.visibilityState === "hidden" || !currentUid) {
+      stopPendingPollTimer();
+      return;
+    }
+    const list = getOrdersNeedingPoll();
+    if (!list.length) {
+      stopPendingPollTimer();
+      return;
+    }
+    const now = Date.now();
+    list.forEach((o) => {
+      const last = verifiedPendingAt.get(o.id) || 0;
+      if (now - last >= 4000) {
+        verifyOrderFromServer(o.id);
+      }
+    });
+  }, PENDING_POLL_MS);
+}
+
+async function verifyOrderFromServer(orderId) {
+  if (!db || !orderId || verifyingOrderIds.has(orderId)) return;
+  verifyingOrderIds.add(orderId);
+  try {
+    const snap = await getDocFromServer(doc(db, "orders", orderId));
+    verifiedPendingAt.set(orderId, Date.now());
+    if (snap.exists()) {
+      const fresh = { id: snap.id, ...snap.data() };
+      const idx = myOrders.findIndex((o) => o.id === fresh.id);
+      if (idx >= 0) {
+        const next = myOrders.slice();
+        next[idx] = fresh;
+        myOrders = sortMyOrders(next);
+      } else {
+        myOrders = sortMyOrders([...myOrders, fresh]);
+      }
+      renderMyOrders();
+    }
+  } catch (err) {
+    console.warn("Overenie stavu objednávky na serveri zlyhalo:", err);
+  } finally {
+    verifyingOrderIds.delete(orderId);
+    syncPendingPollTimer();
+  }
+}
+
+async function syncMyOrdersOnce(uid) {
   if (!db || !uid) return;
-  if (subscribedUid === uid && unsubOrders) return;
+  if (syncOrdersInFlight) {
+    syncOrdersQueued = true;
+    return;
+  }
+  syncOrdersInFlight = true;
+  try {
+    const q = query(collection(db, "orders"), where("customerUid", "==", uid));
+    let snap;
+    try {
+      snap = await getDocsFromServer(q);
+    } catch {
+      snap = await getDocs(q);
+    }
+    const now = Date.now();
+    const fromCache = Boolean(snap.metadata?.fromCache);
+    const serverDocs = snap.docs.map((d) => {
+      if (!fromCache) verifiedPendingAt.set(d.id, now);
+      return { id: d.id, ...d.data() };
+    });
+    myOrders = mergeOrdersWithOptimistic(serverDocs);
+    renderMyOrders();
+    syncPendingPollTimer();
+  } catch (err) {
+    console.warn("Synchronizácia objednávok zlyhala:", err);
+  } finally {
+    syncOrdersInFlight = false;
+    if (syncOrdersQueued) {
+      syncOrdersQueued = false;
+      if (currentUid) syncMyOrdersOnce(currentUid);
+    }
+  }
+}
+
+function subscribeMyOrders(uid, { force = false } = {}) {
+  if (!db || !uid) return;
+  if (!force && subscribedUid === uid && unsubOrders) return;
   if (resubscribeTimer) {
     clearTimeout(resubscribeTimer);
     resubscribeTimer = null;
@@ -1529,8 +1656,15 @@ function subscribeMyOrders(uid) {
   unsubOrders = onSnapshot(
     q,
     (snap) => {
-      myOrders = sortMyOrders(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      const now = Date.now();
+      const fromCache = Boolean(snap.metadata?.fromCache);
+      const serverDocs = snap.docs.map((d) => {
+        if (!fromCache) verifiedPendingAt.set(d.id, now);
+        return { id: d.id, ...d.data() };
+      });
+      myOrders = mergeOrdersWithOptimistic(serverDocs);
       renderMyOrders();
+      syncPendingPollTimer();
     },
     (err) => {
       console.error("Chyba načítania objednávok:", err);
@@ -1862,6 +1996,7 @@ async function submitOrder(e) {
         }
       ]);
     }
+    syncPendingPollTimer();
 
     if (form.rememberCustomer && form.rememberCustomer.checked) {
       saveJSON(CUSTOMER_KEY, {
@@ -2184,13 +2319,45 @@ if (configured && auth) {
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden || !currentUid) return;
+    if (document.hidden) {
+      lastHiddenAt = Date.now();
+      stopPendingPollTimer();
+      if (visibilityRetryTimer) {
+        clearTimeout(visibilityRetryTimer);
+        visibilityRetryTimer = null;
+      }
+      return;
+    }
+    if (!currentUid) return;
+    const hiddenFor = lastHiddenAt ? Date.now() - lastHiddenAt : 0;
+    if (!unsubOrders || hiddenFor >= 20000) {
+      subscribeMyOrders(currentUid, { force: true });
+    }
     syncMyOrdersOnce(currentUid);
-    if (!unsubOrders) subscribeMyOrders(currentUid);
+    if (visibilityRetryTimer) clearTimeout(visibilityRetryTimer);
+    if (myOrders.some((o) => o.status === "pending")) {
+      visibilityRetryTimer = setTimeout(() => {
+        visibilityRetryTimer = null;
+        if (!document.hidden && currentUid) {
+          syncMyOrdersOnce(currentUid);
+        }
+      }, 2000);
+    }
+    syncPendingPollTimer();
   });
 
   window.addEventListener("online", () => {
-    if (currentUid) subscribeMyOrders(currentUid);
+    if (!currentUid) return;
+    subscribeMyOrders(currentUid, { force: true });
+    syncMyOrdersOnce(currentUid);
+    syncPendingPollTimer();
+  });
+
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted || !currentUid) return;
+    subscribeMyOrders(currentUid, { force: true });
+    syncMyOrdersOnce(currentUid);
+    syncPendingPollTimer();
   });
 } else {
   renderMyOrders();
@@ -2205,9 +2372,24 @@ setInterval(() => {
   myOrders.forEach((o) => {
     if (o.status !== "pending") return;
     const card = document.querySelector(`.my-order[data-my-order-id="${CSS.escape(o.id)}"]`);
+    const st = effectiveStatus(o, now);
     if (o.expiresAt && now >= o.expiresAt) {
-      if (!card || !card.classList.contains("my-order--expired")) {
-        needsFullRender = true;
+      if ((verifiedPendingAt.get(o.id) || 0) < o.expiresAt && !verifyingOrderIds.has(o.id)) {
+        verifyOrderFromServer(o.id);
+      }
+      if (st === "expired") {
+        if (!card || !card.classList.contains("my-order--expired")) {
+          needsFullRender = true;
+        }
+        return;
+      }
+      if (card) {
+        const timerEl = card.querySelector(".my-order__timer");
+        const barEl = card.querySelector(".my-order__bar > span");
+        const labelEl = card.querySelector(".my-order__countdown-row > span:first-child");
+        if (timerEl) timerEl.textContent = "00:00";
+        if (barEl) barEl.style.width = "0.0%";
+        if (labelEl) labelEl.textContent = "Overujem potvrdenie prevádzkou…";
       }
       return;
     }
